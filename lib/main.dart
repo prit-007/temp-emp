@@ -1,3 +1,4 @@
+import 'package:emp_manage_system/screens/WelcomePage.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -12,13 +13,15 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Emp System',
+      title: 'EmployeePro',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.lightGreenAccent),
         useMaterial3: true,
       ),
-      home: const MyHomePage(
-        title: 'Emp System',
+      home: SafeArea(
+        child: WelcomeScreen(
+          key: super.key,
+        ),
       ),
     );
   }
