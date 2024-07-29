@@ -1,3 +1,4 @@
+import 'package:emp_manage_system/assets/theme/custom_theme.dart';
 import 'package:emp_manage_system/screens/WelcomePage.dart';
 import 'package:flutter/material.dart';
 
@@ -14,10 +15,13 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'EmployeePro',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.lightGreenAccent),
-        useMaterial3: true,
-      ),
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      themeMode: ThemeMode.system,
+      // Define the animation curve
+      themeAnimationCurve: Curves.easeInOut,
+      // Define the animation duration
+      themeAnimationDuration: Duration(milliseconds: 300),
       home: SafeArea(
         child: WelcomeScreen(
           key: super.key,
