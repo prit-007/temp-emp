@@ -22,7 +22,7 @@ class MyApp extends StatelessWidget {
       // Define the animation curve
       themeAnimationCurve: Curves.easeInOut,
       // Define the animation duration
-      themeAnimationDuration: Duration(milliseconds: 300),
+      themeAnimationDuration: const Duration(milliseconds: 300),
       home: SafeArea(
         child: AttendancePage(
           key: super.key,
