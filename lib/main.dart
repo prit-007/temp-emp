@@ -1,6 +1,5 @@
 import 'package:emp_manage_system/assets/theme/custom_theme.dart';
-import 'package:emp_manage_system/screens/WelcomePage.dart';
-import 'package:emp_manage_system/screens/attendance_page.dart';
+import 'package:emp_manage_system/screens/commons/welcome_screens/WelcomePage.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -22,11 +21,9 @@ class MyApp extends StatelessWidget {
       // Define the animation curve
       themeAnimationCurve: Curves.easeInOut,
       // Define the animation duration
-      themeAnimationDuration: Duration(milliseconds: 300),
+      themeAnimationDuration: const Duration(milliseconds: 300),
       home: SafeArea(
-        child: AttendancePage(
-          key: super.key,
-        ),
+        child: WelcomeScreen(),
       ),
     );
   }
