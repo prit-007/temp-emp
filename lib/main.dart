@@ -1,6 +1,7 @@
 import 'package:emp_manage_system/assets/theme/custom_theme.dart';
-
+import 'package:emp_manage_system/screens/admin/admin_dashboard/admin_dashboard_page.dart';
 import 'package:emp_manage_system/screens/commons/welcome_screens/WelcomePage.dart';
+import 'package:emp_manage_system/screens/user/employee_dashboard/employee_dashboard.dart';
 import 'package:flutter/material.dart';
 
 void main() {
@@ -24,33 +25,8 @@ class MyApp extends StatelessWidget {
       // Define the animation duration
       themeAnimationDuration: const Duration(milliseconds: 300),
       home: SafeArea(
-        child: WelcomeScreen(),
+        child:  AdminDashboard(),
       ),
-    );
-  }
-}
-
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({
-    super.key,
-    required this.title,
-  });
-
-  final String title;
-
-  @override
-  State<MyHomePage> createState() => _MyHomePageState();
-}
-
-class _MyHomePageState extends State<MyHomePage> {
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
-      ),
-      body: Container(),
     );
   }
 }

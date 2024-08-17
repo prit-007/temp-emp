@@ -1,3 +1,4 @@
+import "package:emp_manage_system/screens/admin/admin_dashboard/admin_dashboard_page.dart";
 import "package:emp_manage_system/screens/commons/login_screens/OurLoginScreen.dart";
 import "package:flutter/material.dart";
 
@@ -62,7 +63,7 @@ class LoginScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const Ourloginscreen(),
+                        builder: (context) => const AdminDashboard(),
                       ),
                     );
                   },

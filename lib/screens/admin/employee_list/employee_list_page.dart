@@ -470,12 +470,12 @@ import 'package:flutter/material.dart';
 
 
 
-class EmployeesPage extends StatefulWidget {
+class EmployeeListPage extends StatefulWidget {
   @override
   _EmployeesPageState createState() => _EmployeesPageState();
 }
 
-class _EmployeesPageState extends State<EmployeesPage> {
+class _EmployeesPageState extends State<EmployeeListPage> {
   int _selectedIndex = 0;
   List<bool> _isExpanded = [true, false, false, false, false, false];
 
