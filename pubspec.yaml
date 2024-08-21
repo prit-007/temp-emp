@@ -32,10 +32,19 @@ dependencies:
     sdk: flutter
   image_picker: ^1.1.2
   permission_handler: ^11.3.1
-  file_picker: ^8.0.6
+  file_picker:
   intl:
   date_picker_timeline:
   table_calendar:
+  awesome_bottom_bar:
+  simple_ripple_animation:
+  shared_preferences:
+  # Dependencies for File Testing
+  csv:
+  json_serializable:
+  excel:
+#    firebase
+  firebase_core: 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.6

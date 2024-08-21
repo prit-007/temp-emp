@@ -1,7 +1,8 @@
 import 'package:emp_manage_system/screens/SalaryScreen.dart';
 import 'package:emp_manage_system/screens/admin/employee_list/employee_list_page.dart';
-import 'package:emp_manage_system/screens/commons/widgets/time_card_widget.dart';
-// import 'package:flutter/cupertino.dart';
+import 'package:emp_manage_system/screens/commons/attendance/attendance_page.dart';
+import 'package:emp_manage_system/screens/commons/widgets/punch_clock.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 
@@ -65,6 +66,64 @@ class _AdminDashboardPageState extends State<AdminDashboard> {
     return "$hours:$minutes:$seconds";
   }
 
+  void onClockInOut(bool currentStatus) {
+    setState(() {
+      if (!currentStatus) {
+        // Clock out
+        isClockedIn = false;
+        clockOutTime = DateTime.now();
+
+        // Calculate working duration including breaks
+        final workingDuration = DateTime.now().difference(clockInTime!) - totalBreakDuration;
+        // Stop the timer
+        stopTimer();
+
+        // Show summary dialog
+        showCupertinoDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Work Summary'),
+            content: Text(
+              'Total working time: ${workingDuration.inHours} hours and ${workingDuration.inMinutes.remainder(60)} minutes',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        // Clock in
+        isClockedIn = true;
+        clockInTime = DateTime.now();
+        isOnBreak = false;
+        totalBreakDuration = Duration.zero;
+        liveDuration = Duration.zero;
+
+        // Start the timer
+        startTimer();
+      }
+    });
+  }
+
+
+  void onBreak(bool currentStatus) {
+    setState(() {
+      if (currentStatus) {
+        isOnBreak = false;
+        totalBreakDuration +=
+            DateTime.now().difference(breakStartTime!);
+        startTimer();
+      } else {
+        isOnBreak = true;
+        breakStartTime = DateTime.now();
+        stopTimer();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -93,7 +152,10 @@ class _AdminDashboardPageState extends State<AdminDashboard> {
               ),
             ),
             const SizedBox(height: 40),
-            _buildClockInClockOutWidget(),
+            PunchClock(
+              onClockInOut: onClockInOut,
+              onBreak: onBreak,
+            ),
             const SizedBox(height: 40),
             Text(
               "Quick Links",
@@ -124,11 +186,16 @@ class _AdminDashboardPageState extends State<AdminDashboard> {
                   },
                 ),
                 _buildDashboardCard(
-                  icon: Icons.temple_hindu,
-                  title: 'Department List',
+                  icon: Icons.calendar_month_sharp,
+                  title: 'Attendance',
                   color: Colors.cyanAccent,
                   onTap: () {
-                    // Navigate to Employee List page
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const AttendancePage(),
+                      ),
+                    );
                   },
                 ),
                 _buildDashboardCard(
@@ -227,107 +294,6 @@ class _AdminDashboardPageState extends State<AdminDashboard> {
     );
   }
 
-  Widget _buildClockInClockOutWidget() {
-    return Column(
-      children: [
-        Container(
-          width: 150,
-          height: 150,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor:
-                  isClockedIn ? Colors.redAccent : Colors.lightGreen,
-              shape: const CircleBorder(),
-              padding: const EdgeInsets.all(20),
-              shadowColor: Colors.grey.withOpacity(0.5),
-              elevation: 10,
-            ),
-            onPressed: () {
-              setState(() {
-                if (isClockedIn) {
-                  isClockedIn = false;
-                  clockOutTime = DateTime.now();
-                  stopTimer();
-                  final workingDuration = liveDuration - totalBreakDuration;
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('Work Summary'),
-                      content: Text(
-                        'Total working time: ${workingDuration.inHours} hours and ${workingDuration.inMinutes.remainder(60)} minutes',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('OK'),
-                        ),
-                      ],
-                    ),
-                  );
-                } else {
-                  isClockedIn = true;
-                  clockInTime = DateTime.now();
-                  isOnBreak = false;
-                  totalBreakDuration = Duration.zero;
-                  liveDuration = Duration.zero;
-                  startTimer();
-                }
-              });
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isClockedIn ? Icons.punch_clock_rounded : Icons.timer_rounded,
-                  size: 40,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  isClockedIn ? 'Clock Out' : 'Clock In',
-                  style: const TextStyle(fontSize: 24),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 20),
-        TimeCardWidget(
-          lastClockInTime: clockInTime,
-          lastClockOutTime: clockOutTime,
-          liveDuration: liveDuration,
-          isClockedIn: isClockedIn,
-        ),
-        const SizedBox(height: 20),
-        if (isClockedIn)
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              backgroundColor: Colors.orangeAccent,
-            ),
-            icon: Icon(
-                isOnBreak ? Icons.pause_circle_filled : Icons.play_circle_fill),
-            label: Text(isOnBreak ? 'End Break' : 'Take a Break',
-                style: TextStyle(color: Colors.white)),
-            onPressed: () {
-              setState(() {
-                if (isOnBreak) {
-                  isOnBreak = false;
-                  totalBreakDuration +=
-                      DateTime.now().difference(breakStartTime!);
-                  startTimer();
-                } else {
-                  isOnBreak = true;
-                  breakStartTime = DateTime.now();
-                  stopTimer();
-                }
-              });
-            },
-          ),
-      ],
-    );
-  }
-
   Widget _buildDashboardCard({
     required IconData icon,
     required String title,
@@ -351,7 +317,7 @@ class _AdminDashboardPageState extends State<AdminDashboard> {
                 title,
                 textAlign: TextAlign.center,
                 style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ],
           ),

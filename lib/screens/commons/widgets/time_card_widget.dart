@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class TimeCardWidget extends StatelessWidget {
   final DateTime? lastClockInTime;
@@ -11,8 +12,18 @@ class TimeCardWidget extends StatelessWidget {
     required this.lastClockOutTime,
     required this.liveDuration,
     required this.isClockedIn,
-  }){
+  });
 
+  String formatTime(DateTime? dateTime) {
+    if (dateTime == null) return "--:--:-- --";
+    return DateFormat('hh:mm:ss a').format(dateTime);
+  }
+
+  String formatDuration(Duration duration) {
+    final hours = duration.inHours.toString().padLeft(2, '0');
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$seconds';
   }
 
   @override
@@ -26,25 +37,46 @@ class TimeCardWidget extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Last Clock-In:\n ${lastClockInTime != null ? lastClockInTime!.toLocal().toString().split(' ')[1] : 'N/A'}',
+                  'Last Clock-In:',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
-
-                const SizedBox(height: 10),
+                SizedBox(height: 5),
                 Text(
-                  'Last Clock-Out:\n ${lastClockOutTime != null ? lastClockOutTime!.toLocal().toString().split(' ')[1] : 'N/A'}',
+                  lastClockInTime != null ? formatTime(lastClockInTime) : 'N/A',
+                  style: TextStyle(fontSize: 16),
+                ),
+                SizedBox(height: 20),
+                Text(
+                  'Last Clock-Out:',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  lastClockOutTime != null ? formatTime(lastClockOutTime) : 'N/A',
+                  style: TextStyle(fontSize: 16),
                 ),
               ],
             ),
-            Text(
-              isClockedIn
-                  ? 'Working Time: ${liveDuration.inHours}:${liveDuration.inMinutes.remainder(60)}:${liveDuration.inSeconds.remainder(60)}'
-                  : 'Clocked Out',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  isClockedIn
+                      ? 'Working Time:'
+                      : 'Status:',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  isClockedIn
+                      ? formatDuration(liveDuration)
+                      : 'Clocked Out',
+                  style: TextStyle(fontSize: 16),
+                ),
+              ],
             ),
           ],
         ),
