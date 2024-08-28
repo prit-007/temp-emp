@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "481673410506",
+    "project_id": "employeepro-96bb2",
+    "storage_bucket": "employeepro-96bb2.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:481673410506:android:aacbb40f1e7fff0da24133",
+        "android_client_info": {
+          "package_name": "com.devparadise.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDvSNfWvFHgdrWTeSq3gH4Az29EbmX2kL4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

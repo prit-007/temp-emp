@@ -39,6 +39,9 @@ dependencies:
   awesome_bottom_bar:
   simple_ripple_animation:
   shared_preferences:
+#    Kanban
+  flutter_boardview:
+  appflowy_board:
   # Dependencies for File Testing
   csv:
   json_serializable:

@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:awesome_bottom_bar/awesome_bottom_bar.dart';
 import 'package:awesome_bottom_bar/widgets/inspired/inspired.dart';
+import 'package:emp_manage_system/screens/user/apply_leave.dart';
+import 'package:emp_manage_system/screens/user/home/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:emp_manage_system/screens/commons/widgets/punch_clock.dart'; // Make sure to import your PunchClock and TimeCard
 
@@ -11,8 +13,8 @@ const List<TabItem> items = [
     title: 'Home',
   ),
   TabItem(
-    icon: Icons.search_sharp,
-    title: 'Shop',
+    icon: Icons.sticky_note_2,
+    title: 'Apply Leave',
   ),
   TabItem(
     icon: Icons.favorite_border,
@@ -39,22 +41,13 @@ class EmployeeDashboard extends StatefulWidget {
 
 class _EmployeeDashboardState extends State<EmployeeDashboard> {
   int visit = 0;
-  bool isClockedIn = false;
-  bool isOnBreak = false;
-  DateTime? clockInTime;
-  DateTime? breakStartTime;
-  DateTime? clockOutTime;
-  Duration totalBreakDuration = Duration.zero;
-  Duration liveDuration = Duration.zero;
-  String liveTimeString = '00:00:00';
-  Timer? timer;
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
+  final tabs = [
+    HomePage(),
+    ApplyLeave(),
+    Placeholder(),
+    Placeholder(),
+    Placeholder(),
+  ];
   String getGreeting() {
     final hour = DateTime.now().hour;
     if (hour < 12) {
@@ -65,65 +58,6 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
       return 'Good Evening, User';
     }
   }
-
-  void startTimer() {
-    timer?.cancel();
-    timer = Timer.periodic(Duration(seconds: 1), (timer) {
-      setState(() {
-        if (isClockedIn && !isOnBreak) {
-          liveDuration =
-              DateTime.now().difference(clockInTime!) - totalBreakDuration;
-          liveTimeString = formatDuration(liveDuration);
-        }
-      });
-    });
-  }
-
-  void stopTimer() {
-    timer?.cancel();
-  }
-
-  String formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    final hours = twoDigits(duration.inHours);
-    final minutes = twoDigits(duration.inMinutes.remainder(60));
-    final seconds = twoDigits(duration.inSeconds.remainder(60));
-    return "$hours:$minutes:$seconds";
-  }
-
-  void onClockInOut(bool currentStatus) {
-    setState(() {
-      if (!currentStatus) {
-        isClockedIn = false;
-        clockOutTime = DateTime.now();
-        stopTimer();
-        final workingDuration = liveDuration - totalBreakDuration;
-        // Handle clock out actions here, if needed
-      } else {
-        isClockedIn = true;
-        clockInTime = DateTime.now();
-        isOnBreak = false;
-        totalBreakDuration = Duration.zero;
-        liveDuration = Duration.zero;
-        startTimer();
-      }
-    });
-  }
-
-  void onBreak(bool currentStatus) {
-    setState(() {
-      if (currentStatus) {
-        isOnBreak = false;
-        totalBreakDuration += DateTime.now().difference(breakStartTime!);
-        startTimer();
-      } else {
-        isOnBreak = true;
-        breakStartTime = DateTime.now();
-        stopTimer();
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -137,21 +71,7 @@ class _EmployeeDashboardState extends State<EmployeeDashboard> {
         elevation: 5,
         title: Text(getGreeting()),
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            PunchClock(
-              onClockInOut: onClockInOut,
-              onBreak: onBreak,
-            ),
-            const SizedBox(height: 40),
-            Container(
-              child: Icon(Icons.construction_outlined, size: 300),
-            ),
-          ],
-        ),
-      ),
+      body: tabs[visit],
       bottomNavigationBar: Container(
         child: BottomBarInspiredOutside(
           items: items,

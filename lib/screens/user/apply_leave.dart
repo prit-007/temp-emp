@@ -57,7 +57,10 @@ class _ApplyLeaveState extends State<ApplyLeave> {
     final hintColor = isDarkMode ? Colors.white70 : Colors.black54;
 
     return Scaffold(
-      appBar: AppBar(title: Text('Apply Leave')),
+      appBar: AppBar(
+        title: Text('Apply Leave'),
+        backgroundColor: isDarkMode ? Colors.black : Colors.deepPurpleAccent,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -246,15 +249,6 @@ class _ApplyLeaveState extends State<ApplyLeave> {
             ),
           ],
         ),
-      ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        items: [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Notification'),
-          BottomNavigationBarItem(icon: Icon(Icons.timer), label: 'Time Off'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
-        ],
       ),
     );
   }
