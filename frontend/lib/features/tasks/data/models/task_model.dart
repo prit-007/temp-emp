@@ -42,7 +42,9 @@ class TaskModel {
       estimatedHours: (json['estimated_hours'] as num?)?.toDouble() ?? 0,
       spentHours: (json['spent_hours'] as num?)?.toDouble() ?? 0,
       category: json['category'] as String? ?? '',
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'] as String)
+          : DateTime.now(),
     );
   }
 

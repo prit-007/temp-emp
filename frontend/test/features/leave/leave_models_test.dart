@@ -37,6 +37,7 @@ void main() {
         'status': 'approved',
         'approved_by': 'mgr-001',
         'approved_at': '2026-04-08T14:00:00Z',
+        'created_at': '2026-04-01T10:00:00Z',
       };
 
       final request = LeaveRequest.fromJson(json);

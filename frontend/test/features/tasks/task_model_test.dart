@@ -44,7 +44,7 @@ void main() {
 
       expect(task.deadline, isNull);
       expect(task.estimatedHours, 0.0);
-      expect(task.category, isNull);
+      expect(task.category, '');
     });
 
     test('should convert to JSON', () {
@@ -56,6 +56,7 @@ void main() {
         status: 'todo',
         priority: 'low',
         spentHours: 0.0,
+        createdAt: DateTime(2026, 4, 1),
       );
 
       final json = task.toJson();

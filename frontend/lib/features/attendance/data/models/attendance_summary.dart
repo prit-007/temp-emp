@@ -3,7 +3,7 @@ class AttendanceSummary {
   final DateTime date;
   final DateTime? punchInTime;
   final DateTime? punchOutTime;
-  final double totalHours;
+  final double? totalHoursOverride;
   final int breakMinutes;
   final String status;
 
@@ -12,10 +12,20 @@ class AttendanceSummary {
     required this.date,
     this.punchInTime,
     this.punchOutTime,
-    this.totalHours = 0,
+    this.totalHoursOverride,
     this.breakMinutes = 0,
     this.status = 'absent',
   });
+
+  double get totalHours {
+    if (totalHoursOverride != null) return totalHoursOverride!;
+    final punchIn = punchInTime;
+    final punchOut = punchOutTime;
+    if (punchIn == null || punchOut == null) return 0.0;
+    final hours = punchOut.difference(punchIn).inMinutes / 60.0;
+    final breakHours = breakMinutes / 60.0;
+    return (hours - breakHours).clamp(0.0, 24.0);
+  }
 
   factory AttendanceSummary.fromJson(Map<String, dynamic> json) {
     return AttendanceSummary(
@@ -27,9 +37,11 @@ class AttendanceSummary {
       punchOutTime: json['punch_out_time'] != null
           ? DateTime.parse(json['punch_out_time'] as String)
           : null,
-      totalHours: (json['total_hours'] as num).toDouble(),
-      breakMinutes: json['break_minutes'] as int,
-      status: json['status'] as String,
+      totalHoursOverride: json['total_hours'] != null
+          ? (json['total_hours'] as num).toDouble()
+          : null,
+      breakMinutes: (json['break_minutes'] as num).toInt(),
+      status: json['status'] as String? ?? 'absent',
     );
   }
 
@@ -50,7 +62,7 @@ class AttendanceSummary {
     DateTime? date,
     DateTime? punchInTime,
     DateTime? punchOutTime,
-    double? totalHours,
+    double? totalHoursOverride,
     int? breakMinutes,
     String? status,
   }) {
@@ -59,7 +71,7 @@ class AttendanceSummary {
       date: date ?? this.date,
       punchInTime: punchInTime ?? this.punchInTime,
       punchOutTime: punchOutTime ?? this.punchOutTime,
-      totalHours: totalHours ?? this.totalHours,
+      totalHoursOverride: totalHoursOverride ?? this.totalHoursOverride,
       breakMinutes: breakMinutes ?? this.breakMinutes,
       status: status ?? this.status,
     );

@@ -1,10 +1,10 @@
 class LeaveBalance {
   final String id;
   final String leaveTypeName;
-  final int totalAvailable;
-  final int used;
-  final int pending;
-  final int available;
+  final double totalAvailable;
+  final double used;
+  final double pending;
+  final double available;
 
   const LeaveBalance({
     required this.id,
@@ -19,10 +19,10 @@ class LeaveBalance {
     return LeaveBalance(
       id: json['id'] as String,
       leaveTypeName: json['leave_type_name'] as String,
-      totalAvailable: json['total_available'] as int,
-      used: json['used'] as int,
-      pending: json['pending'] as int,
-      available: json['available'] as int,
+      totalAvailable: (json['total_available'] as num).toDouble(),
+      used: (json['used'] as num).toDouble(),
+      pending: (json['pending'] as num).toDouble(),
+      available: (json['available'] as num).toDouble(),
     );
   }
 
@@ -40,10 +40,10 @@ class LeaveBalance {
   LeaveBalance copyWith({
     String? id,
     String? leaveTypeName,
-    int? totalAvailable,
-    int? used,
-    int? pending,
-    int? available,
+    double? totalAvailable,
+    double? used,
+    double? pending,
+    double? available,
   }) {
     return LeaveBalance(
       id: id ?? this.id,

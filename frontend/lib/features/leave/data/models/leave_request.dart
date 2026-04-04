@@ -33,8 +33,8 @@ class LeaveRequest {
       startDate: DateTime.parse(json['start_date'] as String),
       endDate: DateTime.parse(json['end_date'] as String),
       daysRequested: (json['days_requested'] as num).toDouble(),
-      reason: json['reason'] as String,
-      status: json['status'] as String,
+      reason: json['reason'] as String? ?? '',
+      status: json['status'] as String? ?? 'pending',
       approvedBy: json['approved_by'] as String?,
       approvedAt: json['approved_at'] != null
           ? DateTime.parse(json['approved_at'] as String)
