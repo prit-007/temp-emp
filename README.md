@@ -26,7 +26,7 @@ EmployeePro is a **production-grade, open-source ERP** for workforce management.
 | **Task Management** | CRUD, status tracking, time logging, project-scoped |
 | **Project Tracking** | Projects, members, task association |
 | **Payroll** | Ledger entries, approval, reversal |
-| **Location Tracking** | GPS ping, active employees, location history |
+| **Location Tracking** | GPS ping, real-time WebSocket streaming, geofencing, background service |
 | **Company Calendar** | Events, holidays, birthdays, leave overlays |
 | **Reminders** | Scheduled notifications per user |
 | **Org Chart** | Hierarchical departments/divisions/teams |
@@ -112,19 +112,25 @@ ems-flutter/
 │   ├── cli/                      # Cobra CLI commands
 │   ├── config/                   # Environment configuration
 │   ├── constants/                # App constants
-│   ├── controllers/api/v1/       # HTTP handlers
+│   ├── controllers/api/v1/       # HTTP handlers (WebSocket support)
 │   ├── database/migrations/      # SQL migrations
 │   ├── middlewares/              # Auth, RBAC, error handling
 │   ├── models/                   # Data models + DB queries
 │   ├── pkg/                      # Shared packages (jwt, errors, events)
 │   ├── routes/                   # Route registration
-│   ├── services/                 # Business logic
+│   ├── services/                 # Business logic (GeofenceService, WebSocketManager)
 │   ├── testutil/                 # Test helpers (SQLite)
 │   ├── utils/                    # Utilities
 │   └── API_DOCUMENTATION.md      # Complete API docs
 ├── frontend/                     # Flutter application
 │   └── lib/
-│       ├── core/                 # API client, themes, endpoints
+│       ├── core/
+│       │   ├── api/              # API client, endpoints
+│       │   ├── theme/            # Material 3 design system
+│       │   ├── widgets/          # Reusable UI components (7 widgets)
+│       │   ├── errors/           # Typed error classes
+│       │   ├── services/         # ErrorHandler, utilities
+│       │   └── core.dart         # Barrel export
 │       ├── features/
 │       │   ├── admin/            # Admin dashboard
 │       │   ├── auth/             # Login, registration
@@ -134,7 +140,7 @@ ems-flutter/
 │       │   ├── dashboard/        # Role-based routing
 │       │   ├── employee_import/  # Bulk CSV/Excel import
 │       │   ├── leave/            # Leave management
-│       │   ├── location/         # GPS tracking
+│       │   ├── location/         # Real-time GPS + WebSocket
 │       │   ├── manager/          # Manager dashboard
 │       │   ├── onboarding/       # Industry setup wizard
 │       │   ├── org_chart/        # Org visualization
@@ -143,8 +149,10 @@ ems-flutter/
 │       │   ├── reports/          # Reports & analytics
 │       │   ├── settings/         # Company settings
 │       │   └── tasks/            # Task management
-│       └── main.dart             # AuthGate → CompanyGate → Dashboard
-└── .opencode/AGENTS.md           # Complete architecture docs
+│       └── main.dart             # ErrorBoundary → AuthGate → CompanyGate → Dashboard
+├── PROJECT_CURRENT_STATE.md      # Detailed architecture & state
+├── TODO.md                        # Task tracking
+└── .opencode/AGENTS.md           # Development instructions
 ```
 
 ---
@@ -163,10 +171,11 @@ All tests use **SQLite in-memory** (pure-Go, no CGO). Production uses **PostgreS
 | Package | Tests | Status |
 |---------|-------|--------|
 | `models/` | 34+ | ✅ Pass |
-| `services/` | 30+ | ✅ Pass |
+| `services/` | 30+ (incl. Geofence, WebSocket) | ✅ Pass |
 | `pkg/jwt/` | 7 | ✅ Pass |
 | `middlewares/` | 6 | ✅ Pass |
 | `utils/` | 4 | ✅ Pass |
+| **Total** | **80+** | ✅ **All Pass** |
 
 ### Frontend
 
