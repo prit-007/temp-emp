@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
 import 'package:emp_manage_system/features/employee_import/presentation/screens/employee_import_screen.dart';
@@ -22,51 +23,83 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
     return userAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (e, stack) {
+        final error = ErrorHandler().handleError(e, stack);
+        return ErrorStateWidget(
+          message: error.message,
+          onRetry: () => ref.invalidate(authStateProvider),
+        );
+      },
       data: (user) => _buildContent(context, user),
     );
   }
 
   Widget _buildContent(BuildContext context, User? user) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
+          // Modern app bar with gradient
           SliverAppBar(
-            expandedHeight: 180,
+            expandedHeight: 200,
             floating: false,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).primaryColor,
-                      Theme.of(context).primaryColor.withOpacity(0.7),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                decoration: const BoxDecoration(
+                  gradient: AppTheme.primaryGradient,
                 ),
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppTheme.spacingLg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(
-                          'Welcome, ${user?.name ?? 'Admin'}',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(AppTheme.spacingSm),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusMd),
+                              ),
+                              child: const Icon(
+                                Icons.admin_panel_settings_rounded,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: AppTheme.spacingMd),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Welcome back,',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.white.withOpacity(0.85),
+                                    ),
+                                  ),
+                                  Text(
+                                    user?.name ?? 'Admin',
+                                    style:
+                                        theme.textTheme.headlineSmall?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppTheme.spacingSm),
                         Text(
                           'Manage your organization efficiently',
-                          style: TextStyle(
-                            fontSize: 15,
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: Colors.white.withOpacity(0.85),
                           ),
                         ),
@@ -77,23 +110,65 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
             ),
           ),
+
+          // Content
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppTheme.spacingMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSectionTitle('Admin Controls'),
-                  const SizedBox(height: 12),
+                  // Quick Stats with StatCard
+                  _buildSectionTitle(context, 'Quick Stats'),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StatCard(
+                          title: 'Employees',
+                          value: '128',
+                          icon: Icons.people,
+                          color: AppTheme.primaryColor,
+                          trend: '+12%',
+                          isPositiveTrend: true,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.spacingSm),
+                      Expanded(
+                        child: StatCard(
+                          title: 'On Leave',
+                          value: '12',
+                          icon: Icons.event_busy,
+                          color: AppTheme.warningColor,
+                          trend: '-2%',
+                          isPositiveTrend: false,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.spacingSm),
+                      Expanded(
+                        child: StatCard(
+                          title: 'Active Tasks',
+                          value: '45',
+                          icon: Icons.task_alt,
+                          color: AppTheme.successColor,
+                          trend: '+8%',
+                          isPositiveTrend: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.spacingLg),
+
+                  // Admin Controls
+                  _buildSectionTitle(context, 'Admin Controls'),
+                  const SizedBox(height: AppTheme.spacingMd),
                   _buildAdminGrid(context),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle('Quick Stats'),
-                  const SizedBox(height: 12),
-                  _buildStatsRow(),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle('Recent Activity'),
-                  const SizedBox(height: 12),
-                  _buildActivityList(),
+                  const SizedBox(height: AppTheme.spacingLg),
+
+                  // Recent Activity
+                  _buildSectionTitle(context, 'Recent Activity'),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  _buildActivityList(context),
                   const SizedBox(height: 100),
                 ],
               ),
@@ -104,50 +179,52 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final theme = Theme.of(context);
     return Text(
       title,
-      style: const TextStyle(
-        fontSize: 20,
+      style: theme.textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.bold,
+        color: AppTheme.textDark,
       ),
     );
   }
 
   Widget _buildAdminGrid(BuildContext context) {
     final items = [
-      _AdminCardData(Icons.people, 'Employees', Colors.blue, () {
+      _AdminCardData(Icons.people, 'Employees', AppTheme.infoColor, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const EmployeeManagementScreen()),
         );
       }),
-      _AdminCardData(Icons.upload_file, 'Bulk Import', Colors.teal, () {
+      _AdminCardData(Icons.upload_file, 'Bulk Import', AppTheme.secondaryColor,
+          () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const EmployeeImportScreen()),
         );
       }),
-      _AdminCardData(Icons.calendar_today, 'Attendance', Colors.orange, () {
+      _AdminCardData(Icons.calendar_today, 'Attendance', AppTheme.accentColor,
+          () {
         Navigator.of(context).pushNamed('/attendance');
       }),
-      _AdminCardData(Icons.event_busy, 'Leaves', Colors.purple, () {
+      _AdminCardData(Icons.event_busy, 'Leaves', AppTheme.primaryDark, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const LeaveScreen()),
         );
       }),
-      _AdminCardData(Icons.task_alt, 'Tasks', Colors.indigo, () {
+      _AdminCardData(Icons.task_alt, 'Tasks', AppTheme.primaryColor, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const TaskScreen()),
         );
       }),
-      _AdminCardData(Icons.payments, 'Payroll', Colors.green, () {
+      _AdminCardData(Icons.payments, 'Payroll', AppTheme.successColor, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const PayrollScreen()),
         );
       }),
-      _AdminCardData(Icons.bar_chart, 'Reports', Colors.red, () {}),
-      _AdminCardData(Icons.settings, 'Settings', Colors.grey, () {}),
-      _AdminCardData(
-          Icons.security, 'Roles & Permissions', Colors.deepPurple, () {}),
+      _AdminCardData(Icons.bar_chart, 'Reports', AppTheme.errorColor, () {}),
+      _AdminCardData(Icons.settings, 'Settings', AppTheme.textSecondary, () {}),
+      _AdminCardData(Icons.security, 'Roles', AppTheme.primaryDark, () {}),
     ];
 
     return GridView.builder(
@@ -155,9 +232,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       shrinkWrap: true,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.9,
+        crossAxisSpacing: AppTheme.spacingSm,
+        mainAxisSpacing: AppTheme.spacingSm,
+        childAspectRatio: 0.85,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) => _buildAdminCard(context, items[index]),
@@ -165,35 +242,47 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   }
 
   Widget _buildAdminCard(BuildContext context, _AdminCardData item) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: item.onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppTheme.spacingMd),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              colors: [
-                item.color.withOpacity(0.08),
-                item.color.withOpacity(0.02),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            color: isDark ? AppTheme.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(
+              color: item.color.withOpacity(0.2),
+              width: 1,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: item.color.withOpacity(0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.icon, size: 30, color: item.color),
-              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingSm),
+                decoration: BoxDecoration(
+                  color: item.color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+                child: Icon(item.icon, size: 28, color: item.color),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
               Text(
                 item.title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
+                style: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: item.color,
                 ),
@@ -207,84 +296,37 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildStatsRow() {
-    return Row(
-      children: [
-        Expanded(
-            child:
-                _buildStatCard('128', 'Employees', Icons.people, Colors.blue)),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _buildStatCard(
-                '12', 'On Leave', Icons.event_busy, Colors.orange)),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _buildStatCard(
-                '45', 'Active Tasks', Icons.task_alt, Colors.green)),
-      ],
-    );
-  }
-
-  Widget _buildStatCard(
-      String value, String label, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: color,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityList() {
+  Widget _buildActivityList(BuildContext context) {
     final activities = [
       _ActivityData(Icons.check_circle, 'New employee onboarded', '2 hours ago',
-          Colors.green),
-      _ActivityData(
-          Icons.edit, 'Payroll updated for March', '5 hours ago', Colors.blue),
+          AppTheme.successColor),
+      _ActivityData(Icons.edit, 'Payroll updated for March', '5 hours ago',
+          AppTheme.infoColor),
       _ActivityData(Icons.upload, 'Bulk import: 25 employees added',
-          '1 day ago', Colors.teal),
+          '1 day ago', AppTheme.secondaryColor),
       _ActivityData(Icons.event_busy, 'Leave approved for John', '1 day ago',
-          Colors.orange),
+          AppTheme.warningColor),
     ];
 
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return CustomCard(
+      variant: CustomCardVariant.elevated,
       child: Column(
         children: activities
             .map((a) => ListTile(
                   leading: Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(AppTheme.spacingXs),
                     decoration: BoxDecoration(
                       color: a.color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     ),
-                    child: Icon(a.icon, color: a.color, size: 18),
+                    child: Icon(a.icon, color: a.color, size: 20),
                   ),
                   title: Text(a.title, style: const TextStyle(fontSize: 14)),
                   subtitle: Text(a.time,
-                      style:
-                          TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                      style: const TextStyle(
+                          fontSize: 12, color: AppTheme.textSecondary)),
+                  trailing: const Icon(Icons.chevron_right,
+                      color: AppTheme.textSecondary),
                 ))
             .toList(),
       ),
@@ -313,6 +355,8 @@ class EmployeeManagementScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Employee Management'),
@@ -328,16 +372,50 @@ class EmployeeManagementScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.people_outline, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('Employee list coming soon'),
-            SizedBox(height: 8),
-            Text('Use Bulk Import to add employees via CSV/Excel'),
-          ],
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.spacingXl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingXl),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryColor.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.people_outline,
+                    size: 64, color: AppTheme.primaryColor),
+              ),
+              const SizedBox(height: AppTheme.spacingLg),
+              Text(
+                'Employee List Coming Soon',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
+              Text(
+                'Use Bulk Import to add employees via CSV/Excel',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingLg),
+              CustomButton(
+                text: 'Bulk Import',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const EmployeeImportScreen()),
+                  );
+                },
+                variant: CustomButtonVariant.primary,
+                icon: Icons.upload_file,
+              ),
+            ],
+          ),
         ),
       ),
     );
