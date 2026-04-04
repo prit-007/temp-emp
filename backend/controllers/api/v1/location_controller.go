@@ -24,7 +24,17 @@ func NewLocationController(goqu *goqu.Database, logger *zap.Logger) (*LocationCo
 		return nil, err
 	}
 
-	locationSvc := services.NewLocationService(&locationModel, goqu)
+	branchModel, err := models.InitBranchModel(goqu)
+	if err != nil {
+		return nil, err
+	}
+
+	userModel, err := models.InitUserModel(goqu)
+	if err != nil {
+		return nil, err
+	}
+
+	locationSvc := services.NewLocationService(&locationModel, &branchModel, &userModel, goqu)
 
 	return &LocationController{
 		locationService: locationSvc,
@@ -46,6 +56,22 @@ func (ctrl *LocationController) PingLocation(c *fiber.Ctx) error {
 	employeeID := c.Locals(constants.ContextUid).(string)
 	companyID := c.Locals(constants.ContextCompanyId).(string)
 
+	// TODO: Fetch geofence mode from company settings
+	// For now, default to strict mode
+	isGeofenceStrict := true
+
+	// Validate location against geofence rules
+	validationResult, err := ctrl.locationService.ValidateLocationWithGeofence(c.Context(), employeeID, companyID, req.Latitude, req.Longitude, isGeofenceStrict)
+	if err != nil {
+		ctrl.logger.Error("geofence validation failed", zap.Error(err))
+		return utils.JSONError(c, http.StatusBadRequest, err.Error())
+	}
+
+	// If geofence validation failed in strict mode, reject the request
+	if !validationResult.IsValid && isGeofenceStrict {
+		return utils.JSONFail(c, http.StatusForbidden, validationResult.Message)
+	}
+
 	ping := models.LocationPing{
 		EmployeeID: employeeID,
 		Latitude:   req.Latitude,
@@ -60,7 +86,20 @@ func (ctrl *LocationController) PingLocation(c *fiber.Ctx) error {
 		return utils.JSONError(c, http.StatusInternalServerError, err.Error())
 	}
 
-	return utils.JSONSuccess(c, http.StatusOK, result)
+	// Return location with geofence warning if applicable
+	response := map[string]interface{}{
+		"location": result,
+		"is_valid": validationResult.IsValid,
+		"message":  validationResult.Message,
+		"branch":   validationResult.BranchName,
+		"distance": validationResult.Distance,
+	}
+
+	if !validationResult.IsValid && !isGeofenceStrict {
+		response["warning"] = true
+	}
+
+	return utils.JSONSuccess(c, http.StatusOK, response)
 }
 
 func (ctrl *LocationController) GetMyLocation(c *fiber.Ctx) error {
