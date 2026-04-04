@@ -1,0 +1,89 @@
+name: emp_manage_system
+description: "EmployeePro ERP - Open-source employee management system"
+publish_to: "none"
+
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.3 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  flutter_riverpod: ^2.4.0
+  riverpod_annotation: ^2.3.0
+
+  # HTTP Client
+  dio: ^5.3.0
+
+  # Local Storage
+  flutter_secure_storage: ^9.0.0
+  shared_preferences: ^2.2.0
+  connectivity_plus: ^5.0.0
+
+  # Mapping & Geolocation
+  flutter_map: ^6.1.0
+  latlong2: ^0.9.0
+  geolocator: ^10.1.0
+
+  # WebSocket
+  web_socket_channel: ^2.4.0
+
+  # UI Components
+  cupertino_icons: ^1.0.6
+  awesome_bottom_bar: ^1.2.0
+  simple_ripple_animation: ^0.0.1
+  smooth_page_indicator: ^1.1.0
+  table_calendar: ^3.0.9
+  date_picker_timeline: ^1.2.5
+  appflowy_board: ^0.1.0
+  fl_chart: ^0.65.0
+  cached_network_image: ^3.3.0
+  shimmer: ^3.0.0
+  flutter_animate: ^4.5.0
+  flutter_slidable: ^3.0.0
+  lottie: ^3.1.0
+  badges: ^3.1.0
+  skeletonizer: ^1.4.0
+  page_transition: ^2.1.0
+  fluttertoast: ^8.2.0
+
+  # Utils
+  intl: ^0.19.0
+  uuid: ^4.0.0
+  logger: ^2.1.0
+  freezed_annotation: ^2.4.0
+  json_annotation: ^4.8.0
+
+  # File Handling
+  file_picker: ^6.1.0
+  csv: ^5.1.0
+  excel: ^4.0.0
+  image_picker: ^1.0.0
+  permission_handler: ^11.0.0
+
+  # Firebase (kept for future use)
+  firebase_core: ^2.24.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  build_runner: ^2.4.0
+  freezed: ^2.4.0
+  riverpod_generator: ^2.3.0
+  json_serializable: ^6.7.0
+  mocktail: ^1.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - lib/assets/images/welcome_screen/Page_2.png
+    - lib/assets/images/welcome_screen/Page_3.png
+    - lib/assets/images/welcome_screen/Page_4.png
+    - lib/assets/images/welcome_screen/Page_5.png
+    - lib/assets/images/welcome_screen/4910284.jpg
+    - lib/assets/images/welcome_screen/man-is-talking-woman-woman-with-phone-that-says-use-it_1108514-110805.jpg
