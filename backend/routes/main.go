@@ -5,9 +5,12 @@ import (
 	"github.com/employeepro/backend/config"
 	controller "github.com/employeepro/backend/controllers/api/v1"
 	"github.com/employeepro/backend/middlewares"
+	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/events"
 	"github.com/employeepro/backend/pkg/watermill"
+	"github.com/employeepro/backend/services"
 	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/websocket/v2"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
 )
@@ -15,6 +18,9 @@ import (
 func Setup(app *fiber.App, goqu *goqu.Database, logger *zap.Logger, config config.AppConfig, events *events.Events, pub *watermill.WatermillPublisher) error {
 	app.Use(middlewares.PanicRecovery(logger))
 	app.Use(middlewares.LogHandler(logger))
+
+	// Initialize WebSocket manager
+	wsManager := services.NewWebSocketManager()
 
 	router := app.Group("/api")
 	v1 := router.Group("/v1")
@@ -51,7 +57,7 @@ func Setup(app *fiber.App, goqu *goqu.Database, logger *zap.Logger, config confi
 		return err
 	}
 
-	err = setupLocationController(v1, goqu, logger, mw)
+	err = setupLocationController(v1, goqu, logger, mw, wsManager)
 	if err != nil {
 		return err
 	}
@@ -197,7 +203,7 @@ func setupTaskController(v1 fiber.Router, goqu *goqu.Database, logger *zap.Logge
 	return nil
 }
 
-func setupLocationController(v1 fiber.Router, goqu *goqu.Database, logger *zap.Logger, mw middlewares.Middleware) error {
+func setupLocationController(v1 fiber.Router, goqu *goqu.Database, logger *zap.Logger, mw middlewares.Middleware, wsManager *services.WebSocketManager) error {
 	locationController, err := controller.NewLocationController(goqu, logger)
 	if err != nil {
 		return err
@@ -208,6 +214,29 @@ func setupLocationController(v1 fiber.Router, goqu *goqu.Database, logger *zap.L
 	locationRouter.Get("/my", mw.Authenticated, mw.RequireCompany, locationController.GetMyLocation)
 	locationRouter.Post("/active", mw.Authenticated, mw.RequireCompany, locationController.GetActiveLocations)
 	locationRouter.Get("/history/:id", mw.Authenticated, mw.RequireCompany, locationController.GetLocationHistory)
+
+	// Setup WebSocket endpoint for real-time location streaming
+	locationModel, err := models.InitLocationModel(goqu)
+	if err != nil {
+		return err
+	}
+
+	branchModel, err := models.InitBranchModel(goqu)
+	if err != nil {
+		return err
+	}
+
+	userModel, err := models.InitUserModel(goqu)
+	if err != nil {
+		return err
+	}
+
+	locationSvc := services.NewLocationService(&locationModel, &branchModel, &userModel, goqu)
+	wsController := controller.NewWebSocketController(wsManager, locationSvc, &userModel, &branchModel, logger)
+
+	// WebSocket route with authentication and company requirement
+	locationRouter.Get("/ws", websocket.New(wsController.HandleLocationStream), mw.Authenticated, mw.RequireCompany)
+
 	return nil
 }
 
