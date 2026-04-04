@@ -1,0 +1,14 @@
+FROM golang:1.25-alpine
+
+RUN apk add --no-cache git ca-certificates tzdata nodemon
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+EXPOSE 8080
+
+CMD ["go", "run", "app.go", "api"]
