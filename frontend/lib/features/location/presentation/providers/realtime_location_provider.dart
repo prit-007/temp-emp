@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
-import '../data/models/location_ping.dart';
-import '../data/services/background_location_service.dart';
-import '../data/services/websocket_service.dart';
+import '../../data/models/location_ping.dart';
+import '../../data/services/background_location_service.dart';
+import '../../data/services/websocket_service.dart';
 
 final Logger _logger = Logger();
 
