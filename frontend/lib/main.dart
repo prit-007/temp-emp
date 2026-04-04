@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:emp_manage_system/core/theme/app_theme.dart';
+import 'package:emp_manage_system/core/services/error_handler.dart';
+import 'package:emp_manage_system/core/widgets/error_boundary.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/presentation/screens/login_screen.dart';
 import 'package:emp_manage_system/features/company/presentation/providers/company_provider.dart';
@@ -9,6 +11,10 @@ import 'package:emp_manage_system/features/dashboard/presentation/screens/role_b
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize error handler
+  ErrorHandler().initialize();
+
   runApp(const ProviderScope(child: MyApp()));
 }
 
@@ -17,13 +23,15 @@ class MyApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'EmployeePro',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
-      home: const AuthGate(),
+    return ErrorBoundary(
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'EmployeePro',
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.system,
+        home: const AuthGate(),
+      ),
     );
   }
 }
