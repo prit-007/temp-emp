@@ -2,7 +2,7 @@
 # Flutter Web Production Build
 # Usage: docker compose -f docker-compose.prod.yml build web
 # ──────────────────────────────────────────────
-FROM ghcr.io/cirruslabs/flutter:3.27.0 AS builder
+FROM ghcr.io/cirruslabs/flutter:3.41.6 AS builder
 
 ARG API_BASE_URL=http://localhost:8080/api/v1
 

@@ -1,6 +1,8 @@
-FROM golang:1.25-alpine
+FROM docker.io/library/golang:1.25-alpine
 
-RUN apk add --no-cache git ca-certificates tzdata nodemon
+RUN apk add --no-cache git ca-certificates tzdata
+
+RUN go install github.com/air-verse/air@latest
 
 WORKDIR /app
 
@@ -11,4 +13,4 @@ COPY . .
 
 EXPOSE 8080
 
-CMD ["go", "run", "app.go", "api"]
+CMD ["air", "-c", ".air.toml"]

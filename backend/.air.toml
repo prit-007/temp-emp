@@ -1,0 +1,10 @@
+root = "."
+tmp_dir = "tmp"
+
+[build]
+cmd = "go build -o ./tmp/main ."
+bin = "./tmp/main"
+args = ["api"]
+include_ext = ["go", "yaml", "yml", "json"]
+exclude_dir = ["tmp", "vendor"]
+delay = 500
