@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -91,7 +92,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         size: 60,
                         color: Colors.white,
                       ),
-                    ),
+                    )
+                        .animate()
+                        .scale(duration: 600.ms, curve: Curves.easeOutBack)
+                        .then(delay: 200.ms)
+                        .shimmer(
+                            duration: 2.seconds,
+                            color: Colors.white.withValues(alpha: 0.3)),
 
                     // App title
                     Text(
@@ -101,7 +108,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         fontWeight: FontWeight.bold,
                         color: isDark ? Colors.white : AppTheme.primaryDark,
                       ),
-                    ),
+                    ).animate().fadeIn(duration: 500.ms, delay: 200.ms).slideY(
+                        begin: 0.3, duration: 500.ms, curve: Curves.easeOut),
                     const SizedBox(height: AppTheme.spacingSm),
 
                     // Subtitle
@@ -111,7 +119,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       style: theme.textTheme.bodyLarge?.copyWith(
                         color: AppTheme.textSecondary,
                       ),
-                    ),
+                    ).animate().fadeIn(duration: 500.ms, delay: 300.ms).slideY(
+                        begin: 0.3, duration: 500.ms, curve: Curves.easeOut),
                     const SizedBox(height: AppTheme.spacingXl),
 
                     // Login card
@@ -138,7 +147,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               }
                               return null;
                             },
-                          ),
+                          )
+                              .animate()
+                              .fadeIn(duration: 400.ms, delay: 400.ms)
+                              .slideX(
+                                  begin: -0.2,
+                                  duration: 400.ms,
+                                  curve: Curves.easeOut),
                           const SizedBox(height: AppTheme.spacingMd),
 
                           // Password field
@@ -158,7 +173,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               }
                               return null;
                             },
-                          ),
+                          )
+                              .animate()
+                              .fadeIn(duration: 400.ms, delay: 500.ms)
+                              .slideX(
+                                  begin: -0.2,
+                                  duration: 400.ms,
+                                  curve: Curves.easeOut),
                           const SizedBox(height: AppTheme.spacingSm),
 
                           // Forgot password link
@@ -181,7 +202,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ),
                               ),
                             ),
-                          ),
+                          ).animate().fadeIn(duration: 400.ms, delay: 600.ms),
                           const SizedBox(height: AppTheme.spacingMd),
 
                           // Sign in button
@@ -193,10 +214,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             icon: Icons.login_rounded,
                             isLoading: _isLoading,
                             isFullWidth: true,
-                          ),
+                          )
+                              .animate()
+                              .fadeIn(duration: 400.ms, delay: 700.ms)
+                              .slideY(
+                                  begin: 0.2,
+                                  duration: 400.ms,
+                                  curve: Curves.easeOut),
                         ],
                       ),
-                    ),
+                    ).animate().fadeIn(duration: 600.ms, delay: 300.ms).scale(
+                        begin: const Offset(0.95, 0.95),
+                        duration: 600.ms,
+                        curve: Curves.easeOut),
                     const SizedBox(height: AppTheme.spacingLg),
 
                     // Sign up link
@@ -226,7 +256,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                       ],
-                    ),
+                    ).animate().fadeIn(duration: 500.ms, delay: 800.ms).slideY(
+                        begin: 0.2, duration: 500.ms, curve: Curves.easeOut),
                   ],
                 ),
               ),
