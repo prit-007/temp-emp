@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/location/data/models/location_ping.dart';
 import 'package:emp_manage_system/features/location/presentation/providers/location_provider.dart';
@@ -45,6 +47,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   Future<void> _getCurrentLocation() async {
+    HapticFeedback.mediumImpact();
     setState(() => _isLoadingLocation = true);
     try {
       final permission = await Geolocator.checkPermission();
@@ -66,6 +69,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
         _isLoadingLocation = false;
       });
       _mapController.move(_currentPosition!, _mapController.camera.zoom);
+      HapticFeedback.lightImpact();
     } catch (e, stack) {
       setState(() => _isLoadingLocation = false);
       if (mounted) {
@@ -78,6 +82,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   Future<void> _pingLocation() async {
     if (_currentPosition == null) return;
 
+    HapticFeedback.mediumImpact();
     try {
       final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
@@ -92,9 +97,23 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
         'accuracy': position.accuracy,
       }).future);
 
+      HapticFeedback.lightImpact();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Location ping sent')),
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: Colors.white),
+                SizedBox(width: AppTheme.spacingSm),
+                Text('Location ping sent successfully'),
+              ],
+            ),
+            backgroundColor: AppTheme.successColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+          ),
         );
       }
     } catch (e, stack) {
@@ -106,6 +125,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   void _toggleTracking() {
+    HapticFeedback.mediumImpact();
     final notifier = ref.read(locationTrackingProvider.notifier);
     final state = ref.read(locationTrackingProvider);
 
@@ -117,46 +137,213 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   void _centerOnMyLocation() {
+    HapticFeedback.lightImpact();
     if (_currentPosition != null) {
       _mapController.move(_currentPosition!, 15);
     }
   }
 
   void _showActiveLocationsSheet() {
+    HapticFeedback.lightImpact();
     final state = ref.read(locationTrackingProvider);
+    final theme = Theme.of(context);
+
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.5,
-        maxChildSize: 0.8,
-        expand: false,
-        builder: (_, controller) => ListView.builder(
-          controller: controller,
-          itemCount: state.activeLocations.length,
-          itemBuilder: (_, i) {
-            final ping = state.activeLocations[i];
-            return ListTile(
-              leading: AvatarWidget(
-                name: ping.employeeName,
-                size: AvatarSize.small,
-              ),
-              title: Text(ping.employeeName),
-              subtitle: Text(
-                '${ping.latitude.toStringAsFixed(4)}, ${ping.longitude.toStringAsFixed(4)}',
-              ),
-              trailing: StatusBadge(
-                label: DateFormat('h:mm a').format(ping.timestamp),
-                variant: StatusBadgeVariant.success,
-              ),
-            );
-          },
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusXl),
+          ),
         ),
-      ),
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.5,
+          maxChildSize: 0.8,
+          expand: false,
+          builder: (_, controller) => Column(
+            children: [
+              const SizedBox(height: AppTheme.spacingMd),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppTheme.spacingLg),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppTheme.spacingSm),
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.primaryGradient,
+                        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      ),
+                      child: const Icon(
+                        Icons.people_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.spacingMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Active Team Members',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '${state.activeLocations.length} online',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppTheme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: state.activeLocations.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_off_rounded,
+                              size: 64,
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.3),
+                            ),
+                            const SizedBox(height: AppTheme.spacingMd),
+                            Text(
+                              'No active locations',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: AppTheme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ).animate().fadeIn().scale(),
+                      )
+                    : ListView.separated(
+                        controller: controller,
+                        itemCount: state.activeLocations.length,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.spacingLg,
+                        ),
+                        separatorBuilder: (_, __) => Divider(
+                          height: 1,
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.1),
+                        ),
+                        itemBuilder: (_, i) {
+                          final ping = state.activeLocations[i];
+                          return ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: AppTheme.spacingXs,
+                            ),
+                            leading: AvatarWidget(
+                              name: ping.employeeName,
+                              size: AvatarSize.medium,
+                            ),
+                            title: Text(
+                              ping.employeeName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${ping.latitude.toStringAsFixed(4)}, ${ping.longitude.toStringAsFixed(4)}',
+                              style: TextStyle(
+                                color: AppTheme.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppTheme.spacingSm,
+                                    vertical: AppTheme.spacing2xs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.successColor
+                                        .withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(
+                                      AppTheme.radiusSm,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: const BoxDecoration(
+                                          color: AppTheme.successColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(
+                                          width: AppTheme.spacing2xs),
+                                      Text(
+                                        DateFormat('h:mm a')
+                                            .format(ping.timestamp),
+                                        style: const TextStyle(
+                                          color: AppTheme.successColor,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppTheme.spacing2xs),
+                                Text(
+                                  '${ping.accuracy.toStringAsFixed(0)}m',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppTheme.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.pop(context);
+                              _mapController.move(
+                                LatLng(ping.latitude, ping.longitude),
+                                15,
+                              );
+                            },
+                          )
+                              .animate()
+                              .fadeIn(delay: (50 * i).ms)
+                              .slideX(begin: 0.2, end: 0);
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ).animate().slideY(begin: 1, end: 0),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final userState = ref.watch(authStateProvider);
     final activeLocationsAsync = ref.watch(activeLocationsProvider);
     final isManager =
@@ -167,24 +354,27 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       appBar: AppBar(
         title: const Text('Live Location'),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           if (trackingState.activeLocations.isNotEmpty)
             IconButton(
               icon: Badge(
                 label: Text('${trackingState.activeLocations.length}'),
-                child: const Icon(Icons.people),
+                backgroundColor: AppTheme.primaryColor,
+                child: const Icon(Icons.people_rounded),
               ),
               onPressed: _showActiveLocationsSheet,
               tooltip: 'Active locations',
             ),
           IconButton(
-            icon: const Icon(Icons.my_location),
+            icon: const Icon(Icons.my_location_rounded),
             onPressed: _getCurrentLocation,
             tooltip: 'Get my location',
           ),
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
+              HapticFeedback.lightImpact();
               ref.invalidate(activeLocationsProvider);
               _pingLocation();
             },
@@ -193,7 +383,21 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
         ],
       ),
       body: _isLoadingLocation
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: AppTheme.spacingLg),
+                  Text(
+                    'Getting your location...',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ).animate().fadeIn().scale(),
+            )
           : activeLocationsAsync.when(
               loading: () => _buildMap(const []),
               error: (error, stack) {
@@ -214,19 +418,24 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
           FloatingActionButton(
             heroTag: 'center_location',
             mini: true,
-            backgroundColor: Theme.of(context).colorScheme.surface,
-            child: Icon(Icons.my_location, color: AppTheme.primaryColor),
+            backgroundColor: theme.colorScheme.surface,
+            elevation: 4,
+            child: Icon(
+              Icons.my_location_rounded,
+              color: AppTheme.primaryColor,
+            ),
             onPressed: _centerOnMyLocation,
-          ),
+          ).animate().fadeIn(delay: 100.ms).scale(),
           const SizedBox(height: AppTheme.spacingSm),
           if (_currentPosition != null)
             FloatingActionButton(
               heroTag: 'ping_location',
               mini: true,
               backgroundColor: AppTheme.primaryColor,
-              child: const Icon(Icons.pin_drop, color: Colors.white),
+              elevation: 4,
+              child: const Icon(Icons.pin_drop_rounded, color: Colors.white),
               onPressed: _pingLocation,
-            ),
+            ).animate().fadeIn(delay: 200.ms).scale(),
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -241,28 +450,44 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     if (_currentPosition != null) {
       markers.add(Marker(
         point: _currentPosition!,
-        width: 40,
-        height: 40,
+        width: 60,
+        height: 60,
         child: Stack(
           alignment: Alignment.center,
           children: [
             Container(
-              width: 20,
-              height: 20,
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+            )
+                .animate(onPlay: (controller) => controller.repeat())
+                .fadeOut(duration: 2.seconds)
+                .scale(begin: const Offset(0.5, 0.5), end: const Offset(1, 1)),
+            Container(
+              width: 24,
+              height: 24,
               decoration: BoxDecoration(
                 color: AppTheme.primaryColor.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
             ),
             Container(
-              width: 12,
-              height: 12,
-              decoration: const BoxDecoration(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
                 color: AppTheme.primaryColor,
                 shape: BoxShape.circle,
-                border: Border.fromBorderSide(
-                  BorderSide(color: Colors.white, width: 2),
-                ),
+                border: Border.all(color: Colors.white, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.5),
+                    blurRadius: 8,
+                    spreadRadius: 2,
+                  ),
+                ],
               ),
             ),
           ],
@@ -274,35 +499,52 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       for (final ping in teamPings) {
         markers.add(Marker(
           point: LatLng(ping.latitude, ping.longitude),
-          width: 80,
+          width: 90,
           height: 50,
           child: GestureDetector(
-            onTap: () => _showPingInfo(context, ping),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _showPingInfo(context, ping);
+            },
             child: Container(
               decoration: BoxDecoration(
                 color: AppTheme.accentColor,
                 borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 4,
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
                 ],
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTheme.spacingSm,
+                vertical: AppTheme.spacingXs,
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.person, size: 16, color: Colors.black),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.person_rounded,
+                      size: 14,
+                      color: Colors.black87,
+                    ),
+                  ),
                   const SizedBox(width: AppTheme.spacing2xs),
                   Flexible(
                     child: Text(
                       ping.employeeName.split(' ').first,
                       style: const TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black,
+                        color: Colors.black87,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -341,6 +583,11 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
+        border: Border(
+          top: BorderSide(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+          ),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -352,30 +599,56 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppTheme.spacingMd,
-            vertical: AppTheme.spacingSm,
+            horizontal: AppTheme.spacingLg,
+            vertical: AppTheme.spacingMd,
           ),
           child: Row(
             children: [
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingSm),
+                decoration: BoxDecoration(
+                  gradient: state.isTracking
+                      ? AppTheme.successGradient
+                      : LinearGradient(
+                          colors: [
+                            theme.colorScheme.surfaceContainerHighest,
+                            theme.colorScheme.surfaceContainerHighest,
+                          ],
+                        ),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
+                child: Icon(
+                  state.isTracking
+                      ? Icons.location_on_rounded
+                      : Icons.location_off_rounded,
+                  color:
+                      state.isTracking ? Colors.white : AppTheme.textSecondary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: AppTheme.spacingMd),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      state.activeLocations.isNotEmpty
-                          ? '${state.activeLocations.length} active'
-                          : 'Tracking active',
+                      state.isTracking
+                          ? 'Live Tracking Active'
+                          : 'Tracking Inactive',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
-                      state.isTracking ? 'Live tracking on' : 'Tracking off',
+                      state.activeLocations.isNotEmpty
+                          ? '${state.activeLocations.length} team member${state.activeLocations.length == 1 ? '' : 's'} online'
+                          : state.isTracking
+                              ? 'Broadcasting your location'
+                              : 'Start tracking to share location',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: state.isTracking
-                            ? AppTheme.successColor
-                            : AppTheme.textSecondary,
+                        color: AppTheme.textSecondary,
                       ),
                     ),
                   ],
@@ -388,80 +661,224 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                   onPressed: _pingLocation,
                   variant: CustomButtonVariant.outline,
                   size: CustomButtonSize.small,
-                  icon: Icons.pin_drop,
+                  icon: Icons.pin_drop_rounded,
                 ),
                 const SizedBox(width: AppTheme.spacingSm),
               ],
               CustomButton(
-                text: state.isTracking ? 'Stop' : 'Track',
+                text: state.isTracking ? 'Stop' : 'Start',
                 onPressed: _toggleTracking,
                 variant: state.isTracking
                     ? CustomButtonVariant.error
                     : CustomButtonVariant.primary,
                 size: CustomButtonSize.small,
-                icon: state.isTracking ? Icons.stop : Icons.play_arrow,
+                icon: state.isTracking
+                    ? Icons.stop_rounded
+                    : Icons.play_arrow_rounded,
               ),
             ],
           ),
         ),
       ),
-    );
+    ).animate().slideY(begin: 1, end: 0);
   }
 
   void _showPingInfo(BuildContext context, LocationPing ping) {
+    final theme = Theme.of(context);
+
     showModalBottomSheet(
       context: context,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(AppTheme.spacingLg),
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusXl),
+          ),
+        ),
+        padding: const EdgeInsets.all(AppTheme.spacingXl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppTheme.spacingLg),
             Row(
               children: [
                 AvatarWidget(
                   name: ping.employeeName,
-                  size: AvatarSize.medium,
+                  size: AvatarSize.large,
                 ),
                 const SizedBox(width: AppTheme.spacingMd),
                 Expanded(
-                  child: Text(
-                    ping.employeeName,
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.bold),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ping.employeeName,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spacing2xs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTheme.spacingSm,
+                          vertical: AppTheme.spacing2xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.successColor.withValues(alpha: 0.1),
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusSm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: AppTheme.successColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: AppTheme.spacing2xs),
+                            const Text(
+                              'Active',
+                              style: TextStyle(
+                                color: AppTheme.successColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppTheme.spacingLg),
+            const SizedBox(height: AppTheme.spacingXl),
             CustomCard(
               variant: CustomCardVariant.outlined,
               child: Column(
                 children: [
-                  _buildInfoRow('Employee ID', ping.employeeId),
-                  _buildInfoRow('Latitude', ping.latitude.toStringAsFixed(6)),
-                  _buildInfoRow('Longitude', ping.longitude.toStringAsFixed(6)),
                   _buildInfoRow(
-                      'Accuracy', '${ping.accuracy.toStringAsFixed(1)}m'),
-                  _buildInfoRow('Last Updated',
-                      DateFormat('h:mm a').format(ping.timestamp)),
+                    'Employee ID',
+                    ping.employeeId,
+                    Icons.badge_rounded,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  _buildInfoRow(
+                    'Latitude',
+                    ping.latitude.toStringAsFixed(6),
+                    Icons.location_on_rounded,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  _buildInfoRow(
+                    'Longitude',
+                    ping.longitude.toStringAsFixed(6),
+                    Icons.location_on_rounded,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  _buildInfoRow(
+                    'Accuracy',
+                    '${ping.accuracy.toStringAsFixed(1)}m',
+                    Icons.gps_fixed_rounded,
+                  ),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  _buildInfoRow(
+                    'Last Updated',
+                    DateFormat('MMM dd, h:mm a').format(ping.timestamp),
+                    Icons.access_time_rounded,
+                  ),
                 ],
               ),
             ),
+            const SizedBox(height: AppTheme.spacingLg),
+            CustomButton(
+              text: 'View on Map',
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                Navigator.pop(context);
+                _mapController.move(
+                  LatLng(ping.latitude, ping.longitude),
+                  16,
+                );
+              },
+              variant: CustomButtonVariant.primary,
+              icon: Icons.map_rounded,
+              isFullWidth: true,
+            ),
           ],
         ),
-      ),
+      ).animate().slideY(begin: 1, end: 0),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, IconData icon) {
+    final theme = Theme.of(context);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingXs),
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingMd),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: AppTheme.textSecondary)),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+          Container(
+            padding: const EdgeInsets.all(AppTheme.spacingXs),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryColor.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: AppTheme.primaryColor,
+            ),
+          ),
+          const SizedBox(width: AppTheme.spacingMd),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

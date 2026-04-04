@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
-import 'package:emp_manage_system/core/theme/app_theme.dart';
+
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/payroll/data/models/payroll_ledger_entry.dart';
 import 'package:emp_manage_system/features/payroll/presentation/providers/payroll_provider.dart';
 
@@ -22,8 +24,9 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final ledgerAsync = ref.watch(payrollLedgerProvider(_monthKey));
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -32,15 +35,22 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           style: const TextStyle(fontSize: 16),
         ),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(payrollLedgerProvider(_monthKey)),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              ref.invalidate(payrollLedgerProvider(_monthKey));
+            },
             tooltip: 'Refresh',
           ),
           IconButton(
-            icon: const Icon(Icons.calendar_month),
-            onPressed: _selectMonth,
+            icon: const Icon(Icons.calendar_month_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _selectMonth();
+            },
             tooltip: 'Select Month',
           ),
         ],
@@ -52,14 +62,16 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline,
+              const Icon(Icons.error_outline_rounded,
                   size: 48, color: AppTheme.errorColor),
               const SizedBox(height: 16),
               Text('Failed to load payroll: $error'),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () =>
-                    ref.invalidate(payrollLedgerProvider(_monthKey)),
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  ref.invalidate(payrollLedgerProvider(_monthKey));
+                },
                 child: const Text('Retry'),
               ),
             ],
@@ -70,67 +82,27 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   }
 
   Widget _buildShimmerLoading(bool isDark) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+    return const SingleChildScrollView(
+      padding: EdgeInsets.all(16),
       child: Column(
         children: [
-          Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: Container(
-              height: 120,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: Column(
-              children: List.generate(
-                5,
-                (index) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: Colors.white,
-                    ),
-                    title: Container(
-                      width: 150,
-                      height: 14,
-                      color: Colors.white,
-                    ),
-                    subtitle: Container(
-                      width: 100,
-                      height: 12,
-                      color: Colors.white,
-                    ),
-                    trailing: Container(
-                      width: 80,
-                      height: 16,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          SkeletonCardLoader(cardCount: 1, cardHeight: 120),
+          SizedBox(height: 16),
+          SkeletonListLoader(itemCount: 5),
         ],
       ),
     );
   }
 
   Widget _buildLedgerList(List<PayrollLedgerEntry> entries) {
+    final theme = Theme.of(context);
+
     if (entries.isEmpty) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.receipt_long_outlined,
-                size: 64, color: Colors.grey[400]),
+            Icon(Icons.receipt_long_rounded, size: 64, color: Colors.grey[400]),
             const SizedBox(height: 16),
             Text(
               'No payroll entries for ${DateFormat('MMMM yyyy').format(_selectedMonth)}',
@@ -142,7 +114,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               style: TextStyle(color: Colors.grey[500], fontSize: 14),
             ),
           ],
-        ),
+        ).animate().fadeIn().scale(),
       );
     }
 
@@ -165,18 +137,11 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
           padding: const EdgeInsets.all(20),
           margin: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                AppTheme.primaryColor,
-                AppTheme.primaryColor.withOpacity(0.8)
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            gradient: AppTheme.primaryGradient,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: AppTheme.primaryColor.withOpacity(0.3),
+                color: AppTheme.primaryColor.withValues(alpha: 0.3),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -204,7 +169,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.1),
+                  color: Colors.white.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -217,7 +182,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                     Container(
                       width: 1,
                       height: 30,
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                     ),
                     _buildSummaryItem(
                         'Deductions',
@@ -228,29 +193,27 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
               ),
             ],
           ),
-        ),
+        ).animate().fadeIn(duration: 500.ms).scale(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Breakdown',
-                style: TextStyle(
-                  fontSize: 16,
+                style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               const Spacer(),
               Text(
                 '${entries.length} entries',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppTheme.textSecondary,
                 ),
               ),
             ],
           ),
-        ),
+        ).animate().fadeIn(delay: 100.ms).slideX(begin: -0.1),
         const SizedBox(height: 8),
         Expanded(
           child: ListView.builder(
@@ -269,10 +232,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                             : AppTheme.warningColor,
                     child: Icon(
                       entry.isCredit
-                          ? Icons.arrow_downward
+                          ? Icons.arrow_downward_rounded
                           : entry.isDeduction
-                              ? Icons.arrow_upward
-                              : Icons.undo,
+                              ? Icons.arrow_upward_rounded
+                              : Icons.undo_rounded,
                       color: Colors.white,
                     ),
                   ),
@@ -296,7 +259,10 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
                     ),
                   ),
                 ),
-              );
+              )
+                  .animate()
+                  .fadeIn(delay: (200 + index * 50).ms)
+                  .slideX(begin: 0.1);
             },
           ),
         ),
@@ -322,6 +288,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
   }
 
   Future<void> _selectMonth() async {
+    HapticFeedback.lightImpact();
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedMonth,
@@ -331,6 +298,7 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     );
 
     if (picked != null) {
+      HapticFeedback.selectionClick();
       setState(() {
         _selectedMonth = DateTime(picked.year, picked.month);
       });

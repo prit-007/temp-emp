@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
@@ -8,6 +9,7 @@ import 'package:emp_manage_system/features/employee_import/presentation/screens/
 import 'package:emp_manage_system/features/leave/presentation/screens/leave_screen.dart';
 import 'package:emp_manage_system/features/tasks/presentation/screens/task_screen.dart';
 import 'package:emp_manage_system/features/payroll/presentation/screens/payroll_screen.dart';
+import 'package:emp_manage_system/features/company/presentation/widgets/company_switcher.dart';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -23,12 +25,58 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final userAsync = ref.watch(authStateProvider);
 
     return userAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
       error: (e, stack) {
         final error = ErrorHandler().handleError(e, stack);
-        return ErrorStateWidget(
-          message: error.message,
-          onRetry: () => ref.invalidate(authStateProvider),
+        return Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spacingXl),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppTheme.spacingLg),
+                      decoration: BoxDecoration(
+                        color: AppTheme.errorColor.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.error_outline_rounded,
+                        size: 64,
+                        color: AppTheme.errorColor,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingLg),
+                    Text(
+                      'Failed to load dashboard',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSm),
+                    Text(
+                      error.message,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingLg),
+                    CustomButton(
+                      text: 'Retry',
+                      onPressed: () => ref.invalidate(authStateProvider),
+                      variant: CustomButtonVariant.primary,
+                      icon: Icons.refresh_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
       },
       data: (user) => _buildContent(context, user),
@@ -37,15 +85,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildContent(BuildContext context, User? user) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          // Modern app bar with gradient
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: 220,
             floating: false,
             pinned: true,
+            backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
@@ -63,7 +112,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             Container(
                               padding: const EdgeInsets.all(AppTheme.spacingSm),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withValues(alpha: 0.2),
                                 borderRadius:
                                     BorderRadius.circular(AppTheme.radiusMd),
                               ),
@@ -81,7 +130,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                                   Text(
                                     'Welcome back,',
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white.withOpacity(0.85),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
                                     ),
                                   ),
                                   Text(
@@ -97,11 +147,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppTheme.spacingSm),
+                        const SizedBox(height: AppTheme.spacingXs),
                         Text(
                           'Manage your organization efficiently',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.7),
                           ),
                         ),
                       ],
@@ -111,15 +161,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
             ),
           ),
-
-          // Content
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(AppTheme.spacingMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Quick Stats with StatCard
                   _buildSectionTitle(context, 'Quick Stats'),
                   const SizedBox(height: AppTheme.spacingMd),
                   Row(
@@ -128,7 +175,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         child: StatCard(
                           title: 'Employees',
                           value: '128',
-                          icon: Icons.people,
+                          icon: Icons.people_rounded,
                           color: AppTheme.primaryColor,
                           trend: '+12%',
                           isPositiveTrend: true,
@@ -142,7 +189,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         child: StatCard(
                           title: 'On Leave',
                           value: '12',
-                          icon: Icons.event_busy,
+                          icon: Icons.event_busy_rounded,
                           color: AppTheme.warningColor,
                           trend: '-2%',
                           isPositiveTrend: false,
@@ -159,7 +206,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                         child: StatCard(
                           title: 'Active Tasks',
                           value: '45',
-                          icon: Icons.task_alt,
+                          icon: Icons.task_alt_rounded,
                           color: AppTheme.successColor,
                           trend: '+8%',
                           isPositiveTrend: true,
@@ -174,14 +221,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     ],
                   ),
                   const SizedBox(height: AppTheme.spacingLg),
-
-                  // Admin Controls
                   _buildSectionTitle(context, 'Admin Controls'),
                   const SizedBox(height: AppTheme.spacingMd),
                   _buildAdminGrid(context),
                   const SizedBox(height: AppTheme.spacingLg),
-
-                  // Recent Activity
                   _buildSectionTitle(context, 'Recent Activity'),
                   const SizedBox(height: AppTheme.spacingMd),
                   _buildActivityList(context),
@@ -192,55 +235,75 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          HapticFeedback.mediumImpact();
+          Navigator.of(context).push(
+            PageTransitions.slideUp(const EmployeeImportScreen()),
+          );
+        },
+        icon: const Icon(Icons.upload_file_rounded),
+        label: const Text('Bulk Import'),
+        backgroundColor: AppTheme.primaryColor,
+        foregroundColor: Colors.white,
+      ),
     );
   }
 
   Widget _buildSectionTitle(BuildContext context, String title) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Text(
       title,
       style: theme.textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.bold,
-        color: AppTheme.textDark,
+        color: isDark ? Colors.white : AppTheme.textDark,
       ),
     );
   }
 
   Widget _buildAdminGrid(BuildContext context) {
     final items = [
-      _AdminCardData(Icons.people, 'Employees', AppTheme.infoColor, () {
+      _AdminCardData(Icons.people_rounded, 'Employees', AppTheme.infoColor, () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const EmployeeManagementScreen()),
+          PageTransitions.slideUp(const EmployeeManagementScreen()),
         );
       }),
-      _AdminCardData(Icons.upload_file, 'Bulk Import', AppTheme.secondaryColor,
+      _AdminCardData(
+          Icons.upload_file_rounded, 'Bulk Import', AppTheme.secondaryColor,
           () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const EmployeeImportScreen()),
+          PageTransitions.slideUp(const EmployeeImportScreen()),
         );
       }),
-      _AdminCardData(Icons.calendar_today, 'Attendance', AppTheme.accentColor,
-          () {
+      _AdminCardData(
+          Icons.calendar_today_rounded, 'Attendance', AppTheme.accentColor, () {
         Navigator.of(context).pushNamed('/attendance');
       }),
-      _AdminCardData(Icons.event_busy, 'Leaves', AppTheme.primaryDark, () {
+      _AdminCardData(Icons.event_busy_rounded, 'Leaves', AppTheme.primaryDark,
+          () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const LeaveScreen()),
+          PageTransitions.slideUp(const LeaveScreen()),
         );
       }),
-      _AdminCardData(Icons.task_alt, 'Tasks', AppTheme.primaryColor, () {
+      _AdminCardData(Icons.task_alt_rounded, 'Tasks', AppTheme.primaryColor,
+          () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const TaskScreen()),
+          PageTransitions.slideUp(const TaskScreen()),
         );
       }),
-      _AdminCardData(Icons.payments, 'Payroll', AppTheme.successColor, () {
+      _AdminCardData(Icons.payments_rounded, 'Payroll', AppTheme.successColor,
+          () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PayrollScreen()),
+          PageTransitions.slideUp(const PayrollScreen()),
         );
       }),
-      _AdminCardData(Icons.bar_chart, 'Reports', AppTheme.errorColor, () {}),
-      _AdminCardData(Icons.settings, 'Settings', AppTheme.textSecondary, () {}),
-      _AdminCardData(Icons.security, 'Roles', AppTheme.primaryDark, () {}),
+      _AdminCardData(
+          Icons.bar_chart_rounded, 'Reports', AppTheme.errorColor, () {}),
+      _AdminCardData(
+          Icons.settings_rounded, 'Settings', AppTheme.textSecondary, () {}),
+      _AdminCardData(
+          Icons.security_rounded, 'Roles', AppTheme.primaryDark, () {}),
     ];
 
     return GridView.builder(
@@ -265,20 +328,23 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: item.onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          item.onTap();
+        },
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           padding: const EdgeInsets.all(AppTheme.spacingMd),
           decoration: BoxDecoration(
-            color: isDark ? AppTheme.darkCard : Colors.white,
+            color: isDark ? AppTheme.darkCard : theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(
-              color: item.color.withOpacity(0.2),
+              color: item.color.withValues(alpha: 0.15),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: item.color.withOpacity(0.08),
+                color: item.color.withValues(alpha: 0.06),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -290,7 +356,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(AppTheme.spacingSm),
                 decoration: BoxDecoration(
-                  color: item.color.withOpacity(0.1),
+                  color: item.color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Icon(item.icon, size: 28, color: item.color),
@@ -316,37 +382,52 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildActivityList(BuildContext context) {
     final activities = [
-      _ActivityData(Icons.check_circle, 'New employee onboarded', '2 hours ago',
-          AppTheme.successColor),
-      _ActivityData(Icons.edit, 'Payroll updated for March', '5 hours ago',
-          AppTheme.infoColor),
-      _ActivityData(Icons.upload, 'Bulk import: 25 employees added',
+      _ActivityData(Icons.check_circle_rounded, 'New employee onboarded',
+          '2 hours ago', AppTheme.successColor),
+      _ActivityData(Icons.edit_rounded, 'Payroll updated for March',
+          '5 hours ago', AppTheme.infoColor),
+      _ActivityData(Icons.upload_rounded, 'Bulk import: 25 employees added',
           '1 day ago', AppTheme.secondaryColor),
-      _ActivityData(Icons.event_busy, 'Leave approved for John', '1 day ago',
-          AppTheme.warningColor),
+      _ActivityData(Icons.event_busy_rounded, 'Leave approved for John',
+          '1 day ago', AppTheme.warningColor),
     ];
 
     return CustomCard(
       variant: CustomCardVariant.elevated,
+      padding: EdgeInsets.zero,
       child: Column(
-        children: activities
-            .map((a) => ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(AppTheme.spacingXs),
-                    decoration: BoxDecoration(
-                      color: a.color.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                    ),
-                    child: Icon(a.icon, color: a.color, size: 20),
+        children: activities.asMap().entries.map((entry) {
+          final index = entry.key;
+          final a = entry.value;
+          return Column(
+            children: [
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.1),
+                ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingXs),
+                  decoration: BoxDecoration(
+                    color: a.color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
-                  title: Text(a.title, style: const TextStyle(fontSize: 14)),
-                  subtitle: Text(a.time,
-                      style: const TextStyle(
-                          fontSize: 12, color: AppTheme.textSecondary)),
-                  trailing: const Icon(Icons.chevron_right,
-                      color: AppTheme.textSecondary),
-                ))
-            .toList(),
+                  child: Icon(a.icon, color: a.color, size: 20),
+                ),
+                title: Text(a.title, style: const TextStyle(fontSize: 14)),
+                subtitle: Text(a.time,
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textSecondary)),
+                trailing: const Icon(Icons.chevron_right_rounded,
+                    color: AppTheme.textSecondary),
+              ),
+            ],
+          );
+        }).toList(),
       ),
     );
   }
@@ -374,65 +455,67 @@ class EmployeeManagementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Employee Management'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.upload_file),
+            icon: const Icon(Icons.upload_file_rounded),
             onPressed: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const EmployeeImportScreen()),
+                PageTransitions.slideUp(const EmployeeImportScreen()),
               );
             },
             tooltip: 'Bulk Import',
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingXl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spacingXl),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryColor.withOpacity(0.1),
-                  shape: BoxShape.circle,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppTheme.spacingXl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingXl),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.people_outline_rounded,
+                      size: 64, color: AppTheme.primaryColor),
                 ),
-                child: Icon(Icons.people_outline,
-                    size: 64, color: AppTheme.primaryColor),
-              ),
-              const SizedBox(height: AppTheme.spacingLg),
-              Text(
-                'Employee List Coming Soon',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: AppTheme.spacingLg),
+                Text(
+                  'Employee List Coming Soon',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppTheme.spacingSm),
-              Text(
-                'Use Bulk Import to add employees via CSV/Excel',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.textSecondary,
+                const SizedBox(height: AppTheme.spacingSm),
+                Text(
+                  'Use Bulk Import to add employees via CSV/Excel',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppTheme.spacingLg),
-              CustomButton(
-                text: 'Bulk Import',
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const EmployeeImportScreen()),
-                  );
-                },
-                variant: CustomButtonVariant.primary,
-                icon: Icons.upload_file,
-              ),
-            ],
+                const SizedBox(height: AppTheme.spacingLg),
+                CustomButton(
+                  text: 'Bulk Import',
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      PageTransitions.slideUp(const EmployeeImportScreen()),
+                    );
+                  },
+                  variant: CustomButtonVariant.primary,
+                  icon: Icons.upload_file_rounded,
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
-import 'package:shimmer/shimmer.dart';
+
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/leave/data/models/leave_balance.dart';
 import 'package:emp_manage_system/features/leave/data/models/leave_request.dart';
@@ -13,6 +14,7 @@ class LeaveScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final balancesAsync = ref.watch(leaveBalancesProvider);
     final requestsAsync = ref.watch(myLeaveRequestsProvider);
     final leaveTypesAsync = ref.watch(leaveTypesProvider);
@@ -21,10 +23,12 @@ class LeaveScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Leave Management'),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: () {
+              HapticFeedback.lightImpact();
               ref.invalidate(leaveBalancesProvider);
               ref.invalidate(myLeaveRequestsProvider);
               ref.invalidate(leaveTypesProvider);
@@ -34,11 +38,14 @@ class LeaveScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showApplyLeaveDialog(context, ref, leaveTypesAsync),
+        onPressed: () {
+          HapticFeedback.mediumImpact();
+          _showApplyLeaveDialog(context, ref, leaveTypesAsync);
+        },
         backgroundColor: AppTheme.primaryColor,
-        icon: const Icon(Icons.add, color: Colors.white),
+        icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text('Apply Leave', style: TextStyle(color: Colors.white)),
-      ),
+      ).animate().fadeIn(delay: 400.ms).scale(),
       body: balancesAsync.when(
         loading: () => _buildShimmerLoading(context),
         error: (error, stack) {
@@ -58,7 +65,7 @@ class LeaveScreen extends ConsumerWidget {
                 const SizedBox(height: AppTheme.spacingMd),
                 if (balances.isEmpty)
                   EmptyState(
-                    icon: Icons.account_balance_wallet,
+                    icon: Icons.account_balance_wallet_rounded,
                     title: 'No leave balances',
                     message: 'Contact your admin to set up leave types',
                   )
@@ -81,7 +88,7 @@ class LeaveScreen extends ConsumerWidget {
                   data: (requests) {
                     if (requests.isEmpty) {
                       return EmptyState(
-                        icon: Icons.event_busy,
+                        icon: Icons.event_busy_rounded,
                         title: 'No leave requests',
                         message: 'Tap the button below to apply for leave',
                       );
@@ -113,55 +120,12 @@ class LeaveScreen extends ConsumerWidget {
   }
 
   Widget _buildShimmerLoading(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppTheme.spacingMd),
+    return const SingleChildScrollView(
+      padding: EdgeInsets.all(AppTheme.spacingMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: Column(
-              children: List.generate(
-                3,
-                (index) => Card(
-                  margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppTheme.spacingMd),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                                width: 120, height: 16, color: Colors.white),
-                            Container(
-                                width: 80, height: 16, color: Colors.white),
-                          ],
-                        ),
-                        const SizedBox(height: AppTheme.spacingSm),
-                        Container(
-                            width: double.infinity,
-                            height: 8,
-                            color: Colors.white),
-                        const SizedBox(height: AppTheme.spacing2xs),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: List.generate(
-                            4,
-                            (i) => Container(
-                                width: 40, height: 30, color: Colors.white),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          SkeletonCardLoader(cardCount: 3, cardHeight: 120),
         ],
       ),
     );
@@ -279,10 +243,11 @@ class LeaveScreen extends ConsumerWidget {
           color: AppTheme.errorColor,
           borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         ),
-        child: const Icon(Icons.cancel, color: Colors.white),
+        child: const Icon(Icons.cancel_rounded, color: Colors.white),
       ),
       confirmDismiss: (direction) async {
         if (request.status != 'pending') return false;
+        HapticFeedback.mediumImpact();
         return await showDialog<bool>(
               context: context,
               builder: (ctx) => AlertDialog(
@@ -307,15 +272,26 @@ class LeaveScreen extends ConsumerWidget {
             false;
       },
       onDismissed: (direction) async {
+        HapticFeedback.lightImpact();
         try {
           await ref.read(leaveServiceProvider).cancelLeaveRequest(request.id);
           ref.invalidate(myLeaveRequestsProvider);
           ref.invalidate(leaveBalancesProvider);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Leave request cancelled'),
+              SnackBar(
+                content: const Row(
+                  children: [
+                    Icon(Icons.check_circle_rounded, color: Colors.white),
+                    SizedBox(width: AppTheme.spacingSm),
+                    Text('Leave request cancelled'),
+                  ],
+                ),
                 backgroundColor: AppTheme.successColor,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
               ),
             );
           }
@@ -553,11 +529,24 @@ class LeaveScreen extends ConsumerWidget {
                     reason: reasonController.text.trim(),
                   );
                   await ref.read(createLeaveRequestProvider(request).future);
+                  HapticFeedback.lightImpact();
                   if (ctx.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Leave request submitted successfully'),
+                      SnackBar(
+                        content: const Row(
+                          children: [
+                            Icon(Icons.check_circle_rounded,
+                                color: Colors.white),
+                            SizedBox(width: AppTheme.spacingSm),
+                            Text('Leave request submitted successfully'),
+                          ],
+                        ),
                         backgroundColor: AppTheme.successColor,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                        ),
                       ),
                     );
                   }

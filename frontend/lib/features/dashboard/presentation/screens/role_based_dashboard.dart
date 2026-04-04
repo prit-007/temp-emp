@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
 import 'package:emp_manage_system/features/admin/presentation/screens/admin_dashboard_screen.dart';
@@ -18,19 +20,53 @@ class RoleBasedDashboard extends ConsumerWidget {
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (error, stack) => Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(authStateProvider),
-                child: const Text('Retry'),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(AppTheme.spacingXl),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppTheme.spacingLg),
+                    decoration: BoxDecoration(
+                      color: AppTheme.errorColor.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.error_outline_rounded,
+                      size: 64,
+                      color: AppTheme.errorColor,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingLg),
+                  Text(
+                    'Failed to load user data',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingSm),
+                  Text(
+                    'Please check your connection and try again',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingLg),
+                  CustomButton(
+                    text: 'Retry',
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      ref.invalidate(authStateProvider);
+                    },
+                    variant: CustomButtonVariant.primary,
+                    icon: Icons.refresh_rounded,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

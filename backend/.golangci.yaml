@@ -1,21 +1,66 @@
+version: "2"
+
 run:
   timeout: 5m
+  modules-download-mode: readonly
 
 linters:
   enable:
-    - govet
     - errcheck
+    - govet
     - staticcheck
     - unused
-    - gosimple
     - ineffassign
-    - typecheck
+    - misspell
+    - unconvert
+    - whitespace
+    - gocritic
+    - bodyclose
+    - noctx
+    - prealloc
+    - unparam
+    - wastedassign
+    - gosec
+    - errname
+    - errorlint
+    - copyloopvar
+    - fatcontext
 
-linters-settings:
-  govet:
-    check-shadowing: false
+  settings:
+    govet:
+      enable:
+        - shadow
+    misspell:
+      locale: US
+    gocritic:
+      enabled-checks:
+        - dupImport
+        - rangeValCopy
+        - typeSwitchVar
+        - sloppyLen
+        - emptyStringTest
+    prealloc:
+      simple: true
+      range-loops: true
+      for-loops: false
 
-issues:
-  exclude-use-default: false
-  max-issues-per-linter: 0
-  max-same-issues: 0
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - errcheck
+          - gosec
+          - noctx
+          - unparam
+          - bodyclose
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    gofmt:
+      simplify: true
+    goimports:
+      local-prefixes:
+        - github.com/employeepro

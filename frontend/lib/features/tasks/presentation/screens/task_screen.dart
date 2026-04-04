@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:appflowy_board/appflowy_board.dart';
@@ -50,10 +51,10 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
     'done': AppTheme.successColor,
   };
   static const _columnIcons = {
-    'todo': Icons.checklist_outlined,
-    'in_progress': Icons.pending_outlined,
-    'review': Icons.visibility_outlined,
-    'done': Icons.check_circle_outline,
+    'todo': Icons.checklist_rounded,
+    'in_progress': Icons.pending_rounded,
+    'review': Icons.visibility_rounded,
+    'done': Icons.check_circle_rounded,
   };
 
   @override
@@ -200,22 +201,30 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final tasksAsync = ref.watch(myTasksProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Tasks'),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(myTasksProvider),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              ref.invalidate(myTasksProvider);
+            },
             tooltip: 'Refresh',
           ),
           IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () => _showAddTaskDialog(context),
+            icon: const Icon(Icons.add_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              _showAddTaskDialog(context);
+            },
             tooltip: 'Add Task',
           ),
         ],
@@ -226,13 +235,16 @@ class _TaskScreenState extends ConsumerState<TaskScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline,
+              const Icon(Icons.error_outline_rounded,
                   size: 48, color: AppTheme.errorColor),
               const SizedBox(height: 16),
               Text('Error: $error'),
               const SizedBox(height: 16),
               ElevatedButton(
-                onPressed: () => ref.invalidate(myTasksProvider),
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  ref.invalidate(myTasksProvider);
+                },
                 child: const Text('Retry'),
               ),
             ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
@@ -6,6 +7,7 @@ import 'package:emp_manage_system/features/auth/presentation/providers/auth_prov
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
 import 'package:emp_manage_system/features/leave/presentation/screens/leave_screen.dart';
 import 'package:emp_manage_system/features/tasks/presentation/screens/task_screen.dart';
+import 'package:emp_manage_system/features/company/presentation/widgets/company_switcher.dart';
 
 class ManagerDashboardScreen extends ConsumerStatefulWidget {
   const ManagerDashboardScreen({super.key});
@@ -22,12 +24,58 @@ class _ManagerDashboardScreenState
     final userAsync = ref.watch(authStateProvider);
 
     return userAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
       error: (e, stack) {
         final error = ErrorHandler().handleError(e, stack);
-        return ErrorStateWidget(
-          message: error.message,
-          onRetry: () => ref.invalidate(authStateProvider),
+        return Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppTheme.spacingXl),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppTheme.spacingLg),
+                      decoration: BoxDecoration(
+                        color: AppTheme.errorColor.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.error_outline_rounded,
+                        size: 64,
+                        color: AppTheme.errorColor,
+                      ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingLg),
+                    Text(
+                      'Failed to load dashboard',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingSm),
+                    Text(
+                      error.message,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: AppTheme.spacingLg),
+                    CustomButton(
+                      text: 'Retry',
+                      onPressed: () => ref.invalidate(authStateProvider),
+                      variant: CustomButtonVariant.primary,
+                      icon: Icons.refresh_rounded,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         );
       },
       data: (user) => _buildContent(context, user),
@@ -36,14 +84,16 @@ class _ManagerDashboardScreenState
 
   Widget _buildContent(BuildContext context, User? user) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 200,
+            expandedHeight: 220,
             floating: false,
             pinned: true,
+            backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
@@ -65,7 +115,7 @@ class _ManagerDashboardScreenState
                             Container(
                               padding: const EdgeInsets.all(AppTheme.spacingSm),
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withValues(alpha: 0.2),
                                 borderRadius:
                                     BorderRadius.circular(AppTheme.radiusMd),
                               ),
@@ -83,7 +133,8 @@ class _ManagerDashboardScreenState
                                   Text(
                                     'Welcome back,',
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white.withOpacity(0.85),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
                                     ),
                                   ),
                                   Text(
@@ -99,11 +150,11 @@ class _ManagerDashboardScreenState
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppTheme.spacingSm),
+                        const SizedBox(height: AppTheme.spacingXs),
                         Text(
                           'Manage your team efficiently',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white.withOpacity(0.85),
+                            color: Colors.white.withValues(alpha: 0.7),
                           ),
                         ),
                       ],
@@ -127,7 +178,7 @@ class _ManagerDashboardScreenState
                         child: StatCard(
                           title: 'Team Members',
                           value: '15',
-                          icon: Icons.group,
+                          icon: Icons.group_rounded,
                           color: AppTheme.infoColor,
                           trend: '+2',
                           isPositiveTrend: true,
@@ -141,7 +192,7 @@ class _ManagerDashboardScreenState
                         child: StatCard(
                           title: 'On Leave',
                           value: '3',
-                          icon: Icons.event_busy,
+                          icon: Icons.event_busy_rounded,
                           color: AppTheme.warningColor,
                           trend: '-1',
                           isPositiveTrend: true,
@@ -158,7 +209,7 @@ class _ManagerDashboardScreenState
                         child: StatCard(
                           title: 'Active Tasks',
                           value: '8',
-                          icon: Icons.task_alt,
+                          icon: Icons.task_alt_rounded,
                           color: AppTheme.successColor,
                           trend: '+3',
                           isPositiveTrend: true,
@@ -192,35 +243,39 @@ class _ManagerDashboardScreenState
 
   Widget _buildSectionTitle(BuildContext context, String title) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     return Text(
       title,
       style: theme.textTheme.titleLarge?.copyWith(
         fontWeight: FontWeight.bold,
-        color: AppTheme.textDark,
+        color: isDark ? Colors.white : AppTheme.textDark,
       ),
     );
   }
 
   Widget _buildManagerGrid(BuildContext context) {
     final items = [
-      _ManagerCardData(Icons.task_alt, 'Team Tasks', AppTheme.infoColor, () {
+      _ManagerCardData(Icons.task_alt_rounded, 'Team Tasks', AppTheme.infoColor,
+          () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const TaskScreen()),
+          PageTransitions.slideUp(const TaskScreen()),
         );
       }),
       _ManagerCardData(
-          Icons.event_busy, 'Approve Leaves', AppTheme.warningColor, () {
+          Icons.event_busy_rounded, 'Approve Leaves', AppTheme.warningColor,
+          () {
         Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const LeaveScreen()),
+          PageTransitions.slideUp(const LeaveScreen()),
         );
       }),
+      _ManagerCardData(Icons.location_on_rounded, 'Team Map',
+          AppTheme.secondaryColor, () {}),
       _ManagerCardData(
-          Icons.location_on, 'Team Map', AppTheme.secondaryColor, () {}),
+          Icons.assessment_rounded, 'Reports', AppTheme.primaryDark, () {}),
       _ManagerCardData(
-          Icons.assessment, 'Reports', AppTheme.primaryDark, () {}),
-      _ManagerCardData(Icons.group, 'My Team', AppTheme.primaryColor, () {}),
+          Icons.group_rounded, 'My Team', AppTheme.primaryColor, () {}),
       _ManagerCardData(
-          Icons.notifications, 'Alerts', AppTheme.errorColor, () {}),
+          Icons.notifications_rounded, 'Alerts', AppTheme.errorColor, () {}),
     ];
 
     return GridView.builder(
@@ -241,24 +296,28 @@ class _ManagerDashboardScreenState
   Widget _buildManagerCard(
       BuildContext context, _ManagerCardData item, int index) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: item.onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          item.onTap();
+        },
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           padding: const EdgeInsets.all(AppTheme.spacingMd),
           decoration: BoxDecoration(
-            color: AppTheme.lightCard,
+            color: isDark ? AppTheme.darkCard : theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             border: Border.all(
-              color: item.color.withOpacity(0.2),
+              color: item.color.withValues(alpha: 0.15),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: item.color.withOpacity(0.08),
+                color: item.color.withValues(alpha: 0.06),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -270,7 +329,7 @@ class _ManagerDashboardScreenState
               Container(
                 padding: const EdgeInsets.all(AppTheme.spacingSm),
                 decoration: BoxDecoration(
-                  color: item.color.withOpacity(0.1),
+                  color: item.color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
                 child: Icon(item.icon, size: 28, color: item.color),
@@ -305,36 +364,55 @@ class _ManagerDashboardScreenState
 
     return CustomCard(
       variant: CustomCardVariant.elevated,
+      padding: EdgeInsets.zero,
       child: Column(
-        children: pending.map((p) {
-          return ListTile(
-            leading: Container(
-              padding: const EdgeInsets.all(AppTheme.spacingXs),
-              decoration: BoxDecoration(
-                color: p.color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        children: pending.asMap().entries.map((entry) {
+          final index = entry.key;
+          final p = entry.value;
+          return Column(
+            children: [
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outline
+                      .withValues(alpha: 0.1),
+                ),
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingXs),
+                  decoration: BoxDecoration(
+                    color: p.color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  ),
+                  child: Icon(p.icon, color: p.color, size: 20),
+                ),
+                title: Text(p.name, style: const TextStyle(fontSize: 14)),
+                subtitle: Text('${p.type} - ${p.detail}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppTheme.textSecondary)),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          color: AppTheme.successColor, size: 22),
+                      onPressed: () {
+                        HapticFeedback.lightImpact();
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.cancel_outlined,
+                          color: AppTheme.errorColor, size: 22),
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                      },
+                    ),
+                  ],
+                ),
               ),
-              child: Icon(p.icon, color: p.color, size: 20),
-            ),
-            title: Text(p.name, style: const TextStyle(fontSize: 14)),
-            subtitle: Text('${p.type} - ${p.detail}',
-                style: const TextStyle(
-                    fontSize: 12, color: AppTheme.textSecondary)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.check_circle_outline,
-                      color: AppTheme.successColor, size: 22),
-                  onPressed: () {},
-                ),
-                IconButton(
-                  icon: const Icon(Icons.cancel_outlined,
-                      color: AppTheme.errorColor, size: 22),
-                  onPressed: () {},
-                ),
-              ],
-            ),
+            ],
           );
         }).toList(),
       ),
@@ -356,8 +434,8 @@ class _PendingData {
   final String detail;
   final Color color;
   IconData get icon {
-    if (type.contains('Leave')) return Icons.event_busy;
-    return Icons.task_alt;
+    if (type.contains('Leave')) return Icons.event_busy_rounded;
+    return Icons.task_alt_rounded;
   }
 
   _PendingData(this.name, this.type, this.detail, this.color);

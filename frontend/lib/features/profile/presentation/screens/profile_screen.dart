@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
@@ -10,16 +11,20 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
     final userState = ref.watch(authStateProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () {},
+            icon: const Icon(Icons.edit_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+            },
           ),
         ],
       ),
@@ -35,7 +40,7 @@ class ProfileScreen extends ConsumerWidget {
         data: (user) {
           if (user == null) {
             return const EmptyState(
-              icon: Icons.person_off,
+              icon: Icons.person_off_rounded,
               title: 'No user data',
               message: 'Please try logging in again',
             );
@@ -58,17 +63,16 @@ class ProfileScreen extends ConsumerWidget {
                       const SizedBox(height: AppTheme.spacingMd),
                       Text(
                         user.name,
-                        style:
-                            Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: AppTheme.spacing2xs),
                       Text(
                         user.email,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppTheme.textSecondary,
-                            ),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.textSecondary,
+                        ),
                       ),
                       const SizedBox(height: AppTheme.spacingSm),
                       StatusBadge(
@@ -90,19 +94,19 @@ class ProfileScreen extends ConsumerWidget {
                   child: Column(
                     children: [
                       _buildInfoRow(
-                        icon: Icons.badge,
+                        icon: Icons.badge_rounded,
                         label: 'Employee ID',
                         value: user.id,
                       ),
                       const Divider(),
                       _buildInfoRow(
-                        icon: Icons.business,
+                        icon: Icons.business_rounded,
                         label: 'Department',
                         value: user.departmentId ?? 'Not assigned',
                       ),
                       const Divider(),
                       _buildInfoRow(
-                        icon: Icons.supervisor_account,
+                        icon: Icons.supervisor_account_rounded,
                         label: 'Manager',
                         value: user.managerId ?? 'Not assigned',
                       ),
@@ -120,37 +124,47 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       _buildSettingOption(
                         context,
-                        icon: Icons.person_outline,
+                        icon: Icons.person_outline_rounded,
                         title: 'Edit Profile',
-                        onTap: () {},
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                        },
                       ),
                       const Divider(height: 1),
                       _buildSettingOption(
                         context,
                         icon: Icons.notifications_outlined,
                         title: 'Notifications',
-                        onTap: () {},
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                        },
                       ),
                       const Divider(height: 1),
                       _buildSettingOption(
                         context,
-                        icon: Icons.security,
+                        icon: Icons.security_rounded,
                         title: 'Privacy & Security',
-                        onTap: () {},
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                        },
                       ),
                       const Divider(height: 1),
                       _buildSettingOption(
                         context,
-                        icon: Icons.help_outline,
+                        icon: Icons.help_outline_rounded,
                         title: 'Help & Support',
-                        onTap: () {},
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                        },
                       ),
                       const Divider(height: 1),
                       _buildSettingOption(
                         context,
-                        icon: Icons.info_outline,
+                        icon: Icons.info_outline_rounded,
                         title: 'About',
-                        onTap: () {},
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                        },
                       ),
                     ],
                   ),
@@ -161,10 +175,13 @@ class ProfileScreen extends ConsumerWidget {
                 // Logout button
                 CustomButton(
                   text: 'Logout',
-                  onPressed: () => _confirmLogout(context, ref),
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    _confirmLogout(context, ref);
+                  },
                   variant: CustomButtonVariant.error,
                   size: CustomButtonSize.large,
-                  icon: Icons.logout,
+                  icon: Icons.logout_rounded,
                   isFullWidth: true,
                 ).animate().fadeIn(duration: 500.ms, delay: 300.ms).slideY(
                     begin: 0.1, duration: 500.ms, curve: Curves.easeOut),
@@ -228,12 +245,14 @@ class ProfileScreen extends ConsumerWidget {
     return ListTile(
       leading: Icon(icon, color: AppTheme.primaryColor),
       title: Text(title),
-      trailing: const Icon(Icons.chevron_right, color: AppTheme.textSecondary),
+      trailing: const Icon(Icons.chevron_right_rounded,
+          color: AppTheme.textSecondary),
       onTap: onTap,
     );
   }
 
   void _confirmLogout(BuildContext context, WidgetRef ref) {
+    HapticFeedback.lightImpact();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -246,6 +265,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
           ElevatedButton(
             onPressed: () async {
+              HapticFeedback.mediumImpact();
               Navigator.of(ctx).pop();
               await ref.read(authStateProvider.notifier).logout();
               if (context.mounted) {

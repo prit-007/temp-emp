@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   postgres:
-    image: postgres:15-alpine
+    image: docker.io/library/postgres:15-alpine
     environment:
       POSTGRES_USER: employeepro
       POSTGRES_PASSWORD: dev-password
@@ -15,13 +15,14 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U employeepro"]
       interval: 10s
+      
       timeout: 5s
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis:7-alpine
     ports:
-      - "6379:6379"
+      - "6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -29,7 +30,7 @@ services:
       retries: 5
 
   adminer:
-    image: adminer
+    image: docker.io/library/adminer
     ports:
       - "8080:8080"
     depends_on:

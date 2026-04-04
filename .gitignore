@@ -30,6 +30,11 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+frontend/build/
+frontend/.dart_tool/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/macos/Flutter/ephemeral/
 
 # Symbolication related
 app.*.symbols
@@ -41,3 +46,15 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# OpenCode
+.opencode/
+
+# OS
+Thumbs.db
+ehthumbs.db
+
+# Build artifacts
+frontend/build/
+frontend/macos/Build/
+frontend/ios/.symlinks/

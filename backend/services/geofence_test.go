@@ -74,7 +74,7 @@ func TestGeofenceService_IsWithinGeofence(t *testing.T) {
 		},
 		{
 			name: "At boundary (approx 500m away)",
-			lat:  40.7245, lon: -74.0060,
+			lat:  40.71729, lon: -74.0060,
 			branch:         branch,
 			expectedResult: true,
 		},

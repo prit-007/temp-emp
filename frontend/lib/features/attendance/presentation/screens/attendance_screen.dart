@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:simple_ripple_animation/simple_ripple_animation.dart';
-import 'package:shimmer/shimmer.dart';
+
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/attendance/presentation/providers/attendance_provider.dart';
 
@@ -23,18 +24,48 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         summary.punchInTime != null &&
         summary.punchOutTime == null;
 
+    HapticFeedback.mediumImpact();
+
     try {
       if (isPunchedIn) {
         await ref.read(punchOutProvider.future);
+        HapticFeedback.lightImpact();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Punched out successfully')),
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: Colors.white),
+                SizedBox(width: AppTheme.spacingSm),
+                Text('Punched out successfully'),
+              ],
+            ),
+            backgroundColor: AppTheme.successColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+          ),
         );
       } else {
         await ref.read(punchInProvider.future);
+        HapticFeedback.lightImpact();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Punched in successfully')),
+          SnackBar(
+            content: const Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: Colors.white),
+                SizedBox(width: AppTheme.spacingSm),
+                Text('Punched in successfully'),
+              ],
+            ),
+            backgroundColor: AppTheme.successColor,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            ),
+          ),
         );
       }
     } catch (e, stack) {
@@ -52,6 +83,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final summaryAsync = ref.watch(todaySummaryProvider);
     final punchInAsync = ref.watch(punchInProvider);
     final punchOutAsync = ref.watch(punchOutProvider);
@@ -61,10 +93,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
       appBar: AppBar(
         title: const Text('Attendance'),
         centerTitle: true,
+        backgroundColor: theme.colorScheme.surface,
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(todaySummaryProvider),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              ref.invalidate(todaySummaryProvider);
+            },
             tooltip: 'Refresh',
           ),
         ],
@@ -175,21 +211,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       const SizedBox(height: AppTheme.spacingMd),
                       Text(
                         DateFormat('EEEE, MMM d').format(DateTime.now()),
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       const SizedBox(height: AppTheme.spacing2xs),
                       Text(
                         isPunchedIn && summary != null
                             ? 'Punched in at ${DateFormat('h:mm a').format(summary.punchInTime!)}'
                             : 'Tap to punch in',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: isPunchedIn
-                                  ? AppTheme.successColor
-                                  : AppTheme.textSecondary,
-                            ),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: isPunchedIn
+                              ? AppTheme.successColor
+                              : AppTheme.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -206,7 +241,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       child: StatCard(
                         title: 'Total Hours',
                         value: '${totalHours.toStringAsFixed(1)}h',
-                        icon: Icons.access_time,
+                        icon: Icons.access_time_rounded,
                         color: AppTheme.infoColor,
                       )
                           .animate()
@@ -221,7 +256,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       child: StatCard(
                         title: 'Break Time',
                         value: '${breakMinutes}m',
-                        icon: Icons.coffee,
+                        icon: Icons.coffee_rounded,
                         color: AppTheme.warningColor,
                       )
                           .animate()
@@ -238,9 +273,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                 // Week day selector
                 Text(
                   'This Week',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ).animate().fadeIn(duration: 400.ms, delay: 300.ms).slideX(
                     begin: -0.1, duration: 400.ms, curve: Curves.easeOut),
                 const SizedBox(height: AppTheme.spacingMd),
@@ -255,7 +290,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       final isSelected = _isSameDay(day, _selectedDate);
 
                       return GestureDetector(
-                        onTap: () => setState(() => _selectedDate = day),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _selectedDate = day);
+                        },
                         child: Container(
                           width: 56,
                           margin:
@@ -268,7 +306,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                 : isToday
                                     ? AppTheme.primaryColor
                                         .withValues(alpha: 0.1)
-                                    : Theme.of(context).colorScheme.surface,
+                                    : theme.colorScheme.surface,
                             borderRadius:
                                 BorderRadius.circular(AppTheme.radiusMd),
                             border: Border.all(
@@ -276,7 +314,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                   ? Colors.transparent
                                   : isToday
                                       ? AppTheme.accentColor
-                                      : Colors.transparent,
+                                      : theme.colorScheme.onSurface
+                                          .withValues(alpha: 0.1),
                               width: 2,
                             ),
                             boxShadow: isSelected
@@ -351,12 +390,12 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                       const SizedBox(width: AppTheme.spacingSm),
                       Text(
                         summary?.status?.toUpperCase() ?? 'NOT RECORDED',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: isPunchedIn
-                                  ? AppTheme.successColor
-                                  : AppTheme.textSecondary,
-                            ),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: isPunchedIn
+                              ? AppTheme.successColor
+                              : AppTheme.textSecondary,
+                        ),
                       ),
                       const Spacer(),
                       StatusBadge(
@@ -378,91 +417,16 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   }
 
   Widget _buildShimmerLoading() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppTheme.spacingMd),
+    return const SingleChildScrollView(
+      padding: EdgeInsets.all(AppTheme.spacingMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: CustomCard(
-              variant: CustomCardVariant.elevated,
-              padding: const EdgeInsets.all(AppTheme.spacingLg),
-              child: Column(
-                children: [
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(height: AppTheme.spacingMd),
-                  Container(
-                    width: 150,
-                    height: 16,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(height: AppTheme.spacing2xs),
-                  Container(
-                    width: 100,
-                    height: 14,
-                    color: Colors.white,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: AppTheme.spacingMd),
-          Row(
-            children: [
-              Expanded(
-                child: Shimmer.fromColors(
-                  baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                  highlightColor:
-                      isDark ? Colors.grey[700]! : Colors.grey[100]!,
-                  child: Container(
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppTheme.spacingSm),
-              Expanded(
-                child: Shimmer.fromColors(
-                  baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-                  highlightColor:
-                      isDark ? Colors.grey[700]! : Colors.grey[100]!,
-                  child: Container(
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppTheme.spacingLg),
-          Shimmer.fromColors(
-            baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-            highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: Container(
-              height: 80,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-            ),
-          ),
+          SkeletonPunchCardLoader(),
+          SizedBox(height: AppTheme.spacingMd),
+          SkeletonStatCardsLoader(cardCount: 2),
+          SizedBox(height: AppTheme.spacingLg),
+          SkeletonCardLoader(cardCount: 1, cardHeight: 80),
         ],
       ),
     );

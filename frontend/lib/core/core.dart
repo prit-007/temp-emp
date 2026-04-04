@@ -10,6 +10,8 @@ export 'widgets/status_badge.dart';
 export 'widgets/avatar_widget.dart';
 export 'widgets/empty_state.dart';
 export 'widgets/error_boundary.dart';
+export 'widgets/page_transitions.dart';
+export 'widgets/skeleton_loader.dart';
 
 // Errors
 export 'errors/app_error.dart';
