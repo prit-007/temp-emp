@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:emp_manage_system/core/theme/app_theme.dart';
 import 'package:emp_manage_system/features/location/data/models/location_ping.dart';
 import 'package:emp_manage_system/features/location/presentation/providers/location_provider.dart';
+import 'package:emp_manage_system/features/location/presentation/providers/realtime_location_provider.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 
 class LocationScreen extends ConsumerStatefulWidget {
@@ -18,7 +19,6 @@ class LocationScreen extends ConsumerStatefulWidget {
 
 class _LocationScreenState extends ConsumerState<LocationScreen> {
   LatLng? _currentPosition;
-  bool _isTracking = false;
   bool _isLoadingLocation = false;
   final MapController _mapController = MapController();
 
@@ -26,11 +26,24 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   void initState() {
     super.initState();
     _getCurrentLocation();
+    // Initialize WebSocket connection
+    Future.microtask(() {
+      final notifier = ref.read(locationTrackingProvider.notifier);
+      notifier.initWebSocket(
+        wsUrl:
+            'ws://localhost:8080/api/v1/location/ws', // TODO: Get from config
+        token: 'token_placeholder', // TODO: Get from secure storage
+      );
+    });
   }
 
   @override
   void dispose() {
     _mapController.dispose();
+    // Cleanup tracking
+    Future.microtask(() {
+      ref.read(locationTrackingProvider.notifier).dispose();
+    });
     super.dispose();
   }
 
@@ -98,9 +111,13 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   void _toggleTracking() {
-    setState(() => _isTracking = !_isTracking);
-    if (_isTracking) {
-      _pingLocation();
+    final notifier = ref.read(locationTrackingProvider.notifier);
+    final state = ref.read(locationTrackingProvider);
+
+    if (state.isTracking) {
+      notifier.stopTracking();
+    } else {
+      notifier.startTracking();
     }
   }
 
@@ -311,62 +328,50 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   }
 
   Widget _buildBottomBar() {
-    final activeLocationsAsync = ref.watch(activeLocationsProvider);
+    final state = ref.watch(locationTrackingProvider);
 
-    return activeLocationsAsync.when(
-      loading: () => const SizedBox.shrink(),
-      error: (_, __) => const SizedBox.shrink(),
-      data: (teamPings) {
-        final userState = ref.watch(authStateProvider);
-        final isManager = userState.value?.role == 'manager' ||
-            userState.value?.role == 'admin';
-
-        return Card(
-          margin: const EdgeInsets.all(12),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Icon(
-                  isManager ? Icons.people : Icons.person_pin,
-                  color: AppTheme.primaryColor,
+    return BottomAppBar(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(
+                  state.activeLocations.isNotEmpty
+                      ? 'Showing ${state.activeLocations.length} active locations'
+                      : 'Showing your location',
+                  style: const TextStyle(fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isManager
-                        ? 'Showing ${teamPings.length} team members'
-                        : 'Showing your location',
-                    style: const TextStyle(fontWeight: FontWeight.w500),
-                  ),
-                ),
-                if (_currentPosition != null)
-                  ElevatedButton.icon(
-                    onPressed: _pingLocation,
-                    icon: const Icon(Icons.pin_drop),
-                    label: const Text('Ping'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryColor,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: _toggleTracking,
-                  icon: Icon(_isTracking ? Icons.stop : Icons.play_arrow),
-                  label: Text(_isTracking ? 'Stop' : 'Track'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isTracking
-                        ? AppTheme.errorColor
-                        : AppTheme.primaryColor,
-                    foregroundColor: Colors.white,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
+            if (_currentPosition != null)
+              ElevatedButton.icon(
+                onPressed: _pingLocation,
+                icon: const Icon(Icons.pin_drop),
+                label: const Text('Ping'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryColor,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            const SizedBox(width: 8),
+            ElevatedButton.icon(
+              onPressed: _toggleTracking,
+              icon: Icon(state.isTracking ? Icons.stop : Icons.play_arrow),
+              label: Text(state.isTracking ? 'Stop' : 'Track'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: state.isTracking
+                    ? AppTheme.errorColor
+                    : AppTheme.primaryColor,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
