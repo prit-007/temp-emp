@@ -1,0 +1,30 @@
+-- +migrate Down
+
+-- Clear all seed data in reverse dependency order
+DELETE FROM events;
+DELETE FROM attendance_policies;
+DELETE FROM reminders;
+DELETE FROM location_history;
+DELETE FROM location_tracking;
+DELETE FROM overtime_records;
+DELETE FROM calendar_events;
+DELETE FROM payroll_ledger;
+DELETE FROM payroll_summaries;
+DELETE FROM tasks;
+DELETE FROM project_members;
+DELETE FROM projects;
+DELETE FROM leave_requests;
+DELETE FROM leave_balances;
+DELETE FROM leave_types;
+DELETE FROM company_locations;
+DELETE FROM employee_shifts;
+DELETE FROM company_members;
+DELETE FROM attendance_events;
+DELETE FROM attendance_summaries;
+DELETE FROM employee_shifts;
+DELETE FROM employees;
+DELETE FROM departments;
+DELETE FROM branches;
+DELETE FROM shifts;
+DELETE FROM company_settings;
+DELETE FROM companies;
