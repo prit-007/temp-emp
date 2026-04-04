@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
 import 'package:emp_manage_system/features/leave/presentation/screens/leave_screen.dart';
@@ -21,51 +22,86 @@ class _ManagerDashboardScreenState
 
     return userAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(child: Text('Error: $e')),
+      error: (e, stack) {
+        final error = ErrorHandler().handleError(e, stack);
+        return ErrorStateWidget(
+          message: error.message,
+          onRetry: () => ref.invalidate(authStateProvider),
+        );
+      },
       data: (user) => _buildContent(context, user),
     );
   }
 
   Widget _buildContent(BuildContext context, User? user) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
-            expandedHeight: 160,
+            expandedHeight: 200,
             floating: false,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [
-                      Colors.teal.shade700,
-                      Colors.teal.shade500,
-                    ],
+                    colors: [AppTheme.secondaryDark, AppTheme.secondaryColor],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                 ),
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(AppTheme.spacingLg),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        Text(
-                          'Team Dashboard',
-                          style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(AppTheme.spacingSm),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius:
+                                    BorderRadius.circular(AppTheme.radiusMd),
+                              ),
+                              child: const Icon(
+                                Icons.supervisor_account_rounded,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: AppTheme.spacingMd),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Welcome back,',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.white.withOpacity(0.85),
+                                    ),
+                                  ),
+                                  Text(
+                                    user?.name ?? 'Manager',
+                                    style:
+                                        theme.textTheme.headlineSmall?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: AppTheme.spacingSm),
                         Text(
-                          'Welcome, ${user?.name ?? 'Manager'}',
-                          style: TextStyle(
-                            fontSize: 15,
+                          'Manage your team efficiently',
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: Colors.white.withOpacity(0.85),
                           ),
                         ),
@@ -78,21 +114,56 @@ class _ManagerDashboardScreenState
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppTheme.spacingMd),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildSectionTitle('Team Management'),
-                  const SizedBox(height: 12),
+                  _buildSectionTitle(context, 'Team Overview'),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: StatCard(
+                          title: 'Team Members',
+                          value: '15',
+                          icon: Icons.group,
+                          color: AppTheme.infoColor,
+                          trend: '+2',
+                          isPositiveTrend: true,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.spacingSm),
+                      Expanded(
+                        child: StatCard(
+                          title: 'On Leave',
+                          value: '3',
+                          icon: Icons.event_busy,
+                          color: AppTheme.warningColor,
+                          trend: '-1',
+                          isPositiveTrend: true,
+                        ),
+                      ),
+                      const SizedBox(width: AppTheme.spacingSm),
+                      Expanded(
+                        child: StatCard(
+                          title: 'Active Tasks',
+                          value: '8',
+                          icon: Icons.task_alt,
+                          color: AppTheme.successColor,
+                          trend: '+3',
+                          isPositiveTrend: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppTheme.spacingLg),
+                  _buildSectionTitle(context, 'Team Management'),
+                  const SizedBox(height: AppTheme.spacingMd),
                   _buildManagerGrid(context),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle('Team Overview'),
-                  const SizedBox(height: 12),
-                  _buildTeamStatsRow(),
-                  const SizedBox(height: 24),
-                  _buildSectionTitle('Pending Approvals'),
-                  const SizedBox(height: 12),
-                  _buildPendingList(),
+                  const SizedBox(height: AppTheme.spacingLg),
+                  _buildSectionTitle(context, 'Pending Approvals'),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  _buildPendingList(context),
                   const SizedBox(height: 100),
                 ],
               ),
@@ -103,29 +174,37 @@ class _ManagerDashboardScreenState
     );
   }
 
-  Widget _buildSectionTitle(String title) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final theme = Theme.of(context);
     return Text(
       title,
-      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+      style: theme.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.bold,
+        color: AppTheme.textDark,
+      ),
     );
   }
 
   Widget _buildManagerGrid(BuildContext context) {
     final items = [
-      _ManagerCardData(Icons.task_alt, 'Team Tasks', Colors.blue, () {
+      _ManagerCardData(Icons.task_alt, 'Team Tasks', AppTheme.infoColor, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const TaskScreen()),
         );
       }),
-      _ManagerCardData(Icons.event_busy, 'Approve Leaves', Colors.orange, () {
+      _ManagerCardData(
+          Icons.event_busy, 'Approve Leaves', AppTheme.warningColor, () {
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const LeaveScreen()),
         );
       }),
-      _ManagerCardData(Icons.location_on, 'Team Map', Colors.teal, () {}),
-      _ManagerCardData(Icons.assessment, 'Team Reports', Colors.purple, () {}),
-      _ManagerCardData(Icons.group, 'My Team', Colors.indigo, () {}),
-      _ManagerCardData(Icons.notifications, 'Notifications', Colors.red, () {}),
+      _ManagerCardData(
+          Icons.location_on, 'Team Map', AppTheme.secondaryColor, () {}),
+      _ManagerCardData(
+          Icons.assessment, 'Reports', AppTheme.primaryDark, () {}),
+      _ManagerCardData(Icons.group, 'My Team', AppTheme.primaryColor, () {}),
+      _ManagerCardData(
+          Icons.notifications, 'Alerts', AppTheme.errorColor, () {}),
     ];
 
     return GridView.builder(
@@ -133,9 +212,9 @@ class _ManagerDashboardScreenState
       shrinkWrap: true,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.9,
+        crossAxisSpacing: AppTheme.spacingSm,
+        mainAxisSpacing: AppTheme.spacingSm,
+        childAspectRatio: 0.85,
       ),
       itemCount: items.length,
       itemBuilder: (context, index) => _buildManagerCard(context, items[index]),
@@ -143,37 +222,49 @@ class _ManagerDashboardScreenState
   }
 
   Widget _buildManagerCard(BuildContext context, _ManagerCardData item) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    final theme = Theme.of(context);
+
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         onTap: item.onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(AppTheme.spacingMd),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              colors: [
-                item.color.withOpacity(0.08),
-                item.color.withOpacity(0.02)
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+            color: AppTheme.lightCard,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+            border: Border.all(
+              color: item.color.withOpacity(0.2),
+              width: 1,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: item.color.withOpacity(0.08),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(item.icon, size: 30, color: item.color),
-              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(AppTheme.spacingSm),
+                decoration: BoxDecoration(
+                  color: item.color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+                child: Icon(item.icon, size: 28, color: item.color),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
               Text(
                 item.title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: item.color),
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: item.color,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -184,81 +275,45 @@ class _ManagerDashboardScreenState
     );
   }
 
-  Widget _buildTeamStatsRow() {
-    return Row(
-      children: [
-        Expanded(
-            child:
-                _buildStatCard('15', 'Team Members', Icons.group, Colors.blue)),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _buildStatCard(
-                '3', 'On Leave', Icons.event_busy, Colors.orange)),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _buildStatCard(
-                '8', 'Active Tasks', Icons.task_alt, Colors.green)),
-      ],
-    );
-  }
-
-  Widget _buildStatCard(
-      String value, String label, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(height: 6),
-          Text(value,
-              style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.bold, color: color)),
-          Text(label,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPendingList() {
+  Widget _buildPendingList(BuildContext context) {
     final pending = [
-      _PendingData('John Doe', 'Sick Leave', 'Jan 15-17', Colors.orange),
-      _PendingData('Jane Smith', 'Casual Leave', 'Jan 20', Colors.blue),
-      _PendingData('Bob Wilson', 'Task Review', 'Bug Fix #234', Colors.purple),
+      _PendingData(
+          'John Doe', 'Sick Leave', 'Jan 15-17', AppTheme.warningColor),
+      _PendingData('Jane Smith', 'Casual Leave', 'Jan 20', AppTheme.infoColor),
+      _PendingData(
+          'Bob Wilson', 'Task Review', 'Bug Fix #234', AppTheme.primaryDark),
     ];
 
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return CustomCard(
+      variant: CustomCardVariant.elevated,
       child: Column(
         children: pending.map((p) {
           return ListTile(
             leading: Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(AppTheme.spacingXs),
               decoration: BoxDecoration(
                 color: p.color.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
               ),
-              child: Icon(p.icon, color: p.color, size: 18),
+              child: Icon(p.icon, color: p.color, size: 20),
             ),
             title: Text(p.name, style: const TextStyle(fontSize: 14)),
             subtitle: Text('${p.type} - ${p.detail}',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                style: const TextStyle(
+                    fontSize: 12, color: AppTheme.textSecondary)),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                    icon:
-                        const Icon(Icons.check, color: Colors.green, size: 20),
-                    onPressed: () {}),
+                  icon: const Icon(Icons.check_circle_outline,
+                      color: AppTheme.successColor, size: 22),
+                  onPressed: () {},
+                ),
                 IconButton(
-                    icon: const Icon(Icons.close, color: Colors.red, size: 20),
-                    onPressed: () {}),
+                  icon: const Icon(Icons.cancel_outlined,
+                      color: AppTheme.errorColor, size: 22),
+                  onPressed: () {},
+                ),
               ],
             ),
           );
