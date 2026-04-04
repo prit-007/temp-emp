@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
@@ -131,7 +132,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           color: AppTheme.primaryColor,
                           trend: '+12%',
                           isPositiveTrend: true,
-                        ),
+                        ).animate().fadeIn(duration: 400.ms).slideY(
+                            begin: 0.2,
+                            duration: 400.ms,
+                            curve: Curves.easeOut),
                       ),
                       const SizedBox(width: AppTheme.spacingSm),
                       Expanded(
@@ -142,7 +146,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           color: AppTheme.warningColor,
                           trend: '-2%',
                           isPositiveTrend: false,
-                        ),
+                        )
+                            .animate()
+                            .fadeIn(duration: 400.ms, delay: 100.ms)
+                            .slideY(
+                                begin: 0.2,
+                                duration: 400.ms,
+                                curve: Curves.easeOut),
                       ),
                       const SizedBox(width: AppTheme.spacingSm),
                       Expanded(
@@ -153,7 +163,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                           color: AppTheme.successColor,
                           trend: '+8%',
                           isPositiveTrend: true,
-                        ),
+                        )
+                            .animate()
+                            .fadeIn(duration: 400.ms, delay: 200.ms)
+                            .slideY(
+                                begin: 0.2,
+                                duration: 400.ms,
+                                curve: Curves.easeOut),
                       ),
                     ],
                   ),
@@ -237,11 +253,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         childAspectRatio: 0.85,
       ),
       itemCount: items.length,
-      itemBuilder: (context, index) => _buildAdminCard(context, items[index]),
+      itemBuilder: (context, index) =>
+          _buildAdminCard(context, items[index], index),
     );
   }
 
-  Widget _buildAdminCard(BuildContext context, _AdminCardData item) {
+  Widget _buildAdminCard(BuildContext context, _AdminCardData item, int index) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
@@ -293,7 +310,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           ),
         ),
       ),
-    );
+    ).animate().fadeIn(duration: 300.ms, delay: (index * 50).ms).scale(
+        begin: const Offset(0.9, 0.9), duration: 300.ms, curve: Curves.easeOut);
   }
 
   Widget _buildActivityList(BuildContext context) {

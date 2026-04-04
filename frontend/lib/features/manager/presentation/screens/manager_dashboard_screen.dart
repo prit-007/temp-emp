@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/data/models/user.dart';
@@ -130,7 +131,10 @@ class _ManagerDashboardScreenState
                           color: AppTheme.infoColor,
                           trend: '+2',
                           isPositiveTrend: true,
-                        ),
+                        ).animate().fadeIn(duration: 400.ms).slideY(
+                            begin: 0.2,
+                            duration: 400.ms,
+                            curve: Curves.easeOut),
                       ),
                       const SizedBox(width: AppTheme.spacingSm),
                       Expanded(
@@ -141,7 +145,13 @@ class _ManagerDashboardScreenState
                           color: AppTheme.warningColor,
                           trend: '-1',
                           isPositiveTrend: true,
-                        ),
+                        )
+                            .animate()
+                            .fadeIn(duration: 400.ms, delay: 100.ms)
+                            .slideY(
+                                begin: 0.2,
+                                duration: 400.ms,
+                                curve: Curves.easeOut),
                       ),
                       const SizedBox(width: AppTheme.spacingSm),
                       Expanded(
@@ -152,7 +162,13 @@ class _ManagerDashboardScreenState
                           color: AppTheme.successColor,
                           trend: '+3',
                           isPositiveTrend: true,
-                        ),
+                        )
+                            .animate()
+                            .fadeIn(duration: 400.ms, delay: 200.ms)
+                            .slideY(
+                                begin: 0.2,
+                                duration: 400.ms,
+                                curve: Curves.easeOut),
                       ),
                     ],
                   ),
@@ -217,11 +233,13 @@ class _ManagerDashboardScreenState
         childAspectRatio: 0.85,
       ),
       itemCount: items.length,
-      itemBuilder: (context, index) => _buildManagerCard(context, items[index]),
+      itemBuilder: (context, index) =>
+          _buildManagerCard(context, items[index], index),
     );
   }
 
-  Widget _buildManagerCard(BuildContext context, _ManagerCardData item) {
+  Widget _buildManagerCard(
+      BuildContext context, _ManagerCardData item, int index) {
     final theme = Theme.of(context);
 
     return Material(
@@ -272,7 +290,8 @@ class _ManagerDashboardScreenState
           ),
         ),
       ),
-    );
+    ).animate().fadeIn(duration: 300.ms, delay: (index * 50).ms).scale(
+        begin: const Offset(0.9, 0.9), duration: 300.ms, curve: Curves.easeOut);
   }
 
   Widget _buildPendingList(BuildContext context) {
