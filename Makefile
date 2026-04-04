@@ -1,5 +1,9 @@
 .DEFAULT_GOAL := help
 
+# Podman is a drop-in Docker replacement
+CONTAINER ?= podman
+COMPOSE   ?= podman-compose
+
 # ──────────────────────────────────────────────
 # EmployeePro ERP — Root Makefile
 # Run everything from the project root
@@ -13,10 +17,10 @@ help:
 	@echo "Usage: make {target}"
 	@echo ""
 	@echo "┌─ Development ──────────────────────────────────────┐"
-	@echo "│  docker-up          Start all dev services          │"
-	@echo "│  docker-down        Stop all dev services           │"
-	@echo "│  docker-logs        Follow dev logs                 │"
-	@echo "│  docker-rebuild     Rebuild dev images              │"
+	@echo "│  up                 Start all dev services          │"
+	@echo "│  down               Stop all dev services           │"
+	@echo "│  logs               Follow dev logs                 │"
+	@echo "│  rebuild            Rebuild dev images              │"
 	@echo "├─ Backend (Go) ─────────────────────────────────────┤"
 	@echo "│  api                Start Go API locally            │"
 	@echo "│  api-dev            Start Go API with hot-reload    │"
@@ -44,19 +48,19 @@ help:
 	@echo "└────────────────────────────────────────────────────┘"
 
 # ──────────────────────────────────────────────
-# Docker (development)
+# Containers (development)
 # ──────────────────────────────────────────────
-docker-up:
-	docker compose up -d
+up:
+	$(COMPOSE) up -d
 
-docker-down:
-	docker compose down
+down:
+	$(COMPOSE) down
 
-docker-logs:
-	docker compose logs -f
+logs:
+	$(COMPOSE) logs -f
 
-docker-rebuild:
-	docker compose up -d --build
+rebuild:
+	$(COMPOSE) up -d --build
 
 # ──────────────────────────────────────────────
 # Backend (Go)
@@ -108,19 +112,19 @@ web-build-apk:
 # ──────────────────────────────────────────────
 prod-up:
 	cp backend/.env.production.example .env.production 2>/dev/null || true
-	docker compose -f docker-compose.prod.yml up -d
+	$(COMPOSE) -f compose.prod.yml up -d
 
 prod-down:
-	docker compose -f docker-compose.prod.yml down
+	$(COMPOSE) -f compose.prod.yml down
 
 prod-logs:
-	docker compose -f docker-compose.prod.yml logs -f
+	$(COMPOSE) -f compose.prod.yml logs -f
 
 prod-build:
-	docker compose -f docker-compose.prod.yml build --no-cache
+	$(COMPOSE) -f compose.prod.yml build --no-cache
 
 prod-migrate:
-	docker compose -f docker-compose.prod.yml run --rm migrate
+	$(COMPOSE) -f compose.prod.yml run --rm migrate
 
 # ──────────────────────────────────────────────
 # Utilities
