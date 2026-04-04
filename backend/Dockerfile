@@ -1,7 +1,7 @@
 # ──────────────────────────────────────────────
 # Build stage
 # ──────────────────────────────────────────────
-FROM golang:1.25-alpine AS builder
+FROM docker.io/library/golang:1.25-alpine AS builder
 
 RUN apk add --no-cache git ca-certificates tzdata
 
@@ -20,7 +20,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 # ──────────────────────────────────────────────
 # Runtime stage
 # ──────────────────────────────────────────────
-FROM alpine:3.21
+FROM docker.io/library/alpine:3.21
 
 RUN apk add --no-cache ca-certificates tzdata
 
