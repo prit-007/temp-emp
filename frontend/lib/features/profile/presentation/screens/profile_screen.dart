@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:emp_manage_system/core/theme/app_theme.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/auth/presentation/providers/auth_provider.dart';
 import 'package:emp_manage_system/features/auth/presentation/screens/login_screen.dart';
 
@@ -10,7 +11,6 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userState = ref.watch(authStateProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -25,108 +25,97 @@ class ProfileScreen extends ConsumerWidget {
       ),
       body: userState.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: AppTheme.errorColor),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-            ],
-          ),
-        ),
+        error: (error, stack) {
+          final appError = ErrorHandler().handleError(error, stack);
+          return ErrorStateWidget(
+            message: appError.message,
+            onRetry: () => ref.invalidate(authStateProvider),
+          );
+        },
         data: (user) {
           if (user == null) {
-            return const Center(child: Text('No user data available'));
+            return const EmptyState(
+              icon: Icons.person_off,
+              title: 'No user data',
+              message: 'Please try logging in again',
+            );
           }
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTheme.spacingMd),
             child: Column(
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 50,
-                          backgroundColor: AppTheme.primaryColor,
-                          child: Text(
-                            user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                            style: const TextStyle(
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                // Profile header
+                CustomCard(
+                  variant: CustomCardVariant.elevated,
+                  padding: const EdgeInsets.all(AppTheme.spacingLg),
+                  child: Column(
+                    children: [
+                      AvatarWidget(
+                        name: user.name,
+                        size: AvatarSize.large,
+                      ),
+                      const SizedBox(height: AppTheme.spacingMd),
+                      Text(
+                        user.name,
+                        style:
+                            Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                      ),
+                      const SizedBox(height: AppTheme.spacing2xs),
+                      Text(
+                        user.email,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppTheme.textSecondary,
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          user.name,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user.email,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: isDark ? Colors.grey[400] : Colors.grey[600],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.accentColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: AppTheme.accentColor.withOpacity(0.3)),
-                          ),
-                          child: Text(
-                            user.role.toUpperCase(),
-                            style: const TextStyle(
-                              color: AppTheme.accentColor,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: AppTheme.spacingSm),
+                      StatusBadge(
+                        label: user.role.toUpperCase(),
+                        variant: _roleToVariant(user.role),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: [
-                        _buildInfoRow(
-                          icon: Icons.badge,
-                          label: 'Employee ID',
-                          value: user.id,
-                        ),
-                        const Divider(),
-                        _buildInfoRow(
-                          icon: Icons.business,
-                          label: 'Department',
-                          value: user.departmentId ?? 'Not assigned',
-                        ),
-                        const Divider(),
-                        _buildInfoRow(
-                          icon: Icons.supervisor_account,
-                          label: 'Manager',
-                          value: user.managerId ?? 'Not assigned',
-                        ),
-                      ],
-                    ),
+                ).animate().fadeIn(duration: 500.ms).scale(
+                    begin: const Offset(0.95, 0.95),
+                    duration: 500.ms,
+                    curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingMd),
+
+                // Info card
+                CustomCard(
+                  variant: CustomCardVariant.outlined,
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  child: Column(
+                    children: [
+                      _buildInfoRow(
+                        icon: Icons.badge,
+                        label: 'Employee ID',
+                        value: user.id,
+                      ),
+                      const Divider(),
+                      _buildInfoRow(
+                        icon: Icons.business,
+                        label: 'Department',
+                        value: user.departmentId ?? 'Not assigned',
+                      ),
+                      const Divider(),
+                      _buildInfoRow(
+                        icon: Icons.supervisor_account,
+                        label: 'Manager',
+                        value: user.managerId ?? 'Not assigned',
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
-                Card(
+                ).animate().fadeIn(duration: 500.ms, delay: 100.ms).slideY(
+                    begin: 0.1, duration: 500.ms, curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingMd),
+
+                // Settings card
+                CustomCard(
+                  variant: CustomCardVariant.elevated,
+                  padding: EdgeInsets.zero,
                   child: Column(
                     children: [
                       _buildSettingOption(
@@ -165,24 +154,21 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _confirmLogout(context, ref),
-                    icon: const Icon(Icons.logout, color: AppTheme.errorColor),
-                    label: const Text(
-                      'Logout',
-                      style: TextStyle(color: AppTheme.errorColor),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppTheme.errorColor),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                ).animate().fadeIn(duration: 500.ms, delay: 200.ms).slideY(
+                    begin: 0.1, duration: 500.ms, curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingLg),
+
+                // Logout button
+                CustomButton(
+                  text: 'Logout',
+                  onPressed: () => _confirmLogout(context, ref),
+                  variant: CustomButtonVariant.error,
+                  size: CustomButtonSize.large,
+                  icon: Icons.logout,
+                  isFullWidth: true,
+                ).animate().fadeIn(duration: 500.ms, delay: 300.ms).slideY(
+                    begin: 0.1, duration: 500.ms, curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingMd),
               ],
             ),
           );
@@ -191,17 +177,28 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
+  StatusBadgeVariant _roleToVariant(String role) {
+    switch (role.toLowerCase()) {
+      case 'admin':
+        return StatusBadgeVariant.error;
+      case 'manager':
+        return StatusBadgeVariant.info;
+      default:
+        return StatusBadgeVariant.success;
+    }
+  }
+
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
     required String value,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingSm),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: Colors.grey),
-          const SizedBox(width: 12),
+          Icon(icon, size: 20, color: AppTheme.textSecondary),
+          const SizedBox(width: AppTheme.spacingMd),
           Text(
             label,
             style: const TextStyle(
@@ -212,9 +209,9 @@ class ProfileScreen extends ConsumerWidget {
           const Spacer(),
           Text(
             value,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 14,
-              color: Colors.grey[600],
+              color: AppTheme.textSecondary,
             ),
           ),
         ],
@@ -231,7 +228,7 @@ class ProfileScreen extends ConsumerWidget {
     return ListTile(
       leading: Icon(icon, color: AppTheme.primaryColor),
       title: Text(title),
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right, color: AppTheme.textSecondary),
       onTap: onTap,
     );
   }
