@@ -4,7 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
-import 'package:emp_manage_system/core/theme/app_theme.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/location/data/models/location_ping.dart';
 import 'package:emp_manage_system/features/location/presentation/providers/location_provider.dart';
 import 'package:emp_manage_system/features/location/presentation/providers/realtime_location_provider.dart';
@@ -26,13 +26,11 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   void initState() {
     super.initState();
     _getCurrentLocation();
-    // Initialize WebSocket connection
     Future.microtask(() {
       final notifier = ref.read(locationTrackingProvider.notifier);
       notifier.initWebSocket(
-        wsUrl:
-            'ws://localhost:8080/api/v1/location/ws', // TODO: Get from config
-        token: 'token_placeholder', // TODO: Get from secure storage
+        wsUrl: 'ws://localhost:8080/api/v1/location/ws',
+        token: 'token_placeholder',
       );
     });
   }
@@ -40,7 +38,6 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
   @override
   void dispose() {
     _mapController.dispose();
-    // Cleanup tracking
     Future.microtask(() {
       ref.read(locationTrackingProvider.notifier).dispose();
     });
@@ -72,9 +69,8 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     } catch (e, stack) {
       setState(() => _isLoadingLocation = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to get location: $e')),
-        );
+        final error = ErrorHandler().handleError(e, stack);
+        context.showError(error);
       }
     }
   }
@@ -101,11 +97,10 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
           const SnackBar(content: Text('Location ping sent')),
         );
       }
-    } catch (e) {
+    } catch (e, stack) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to ping location: $e')),
-        );
+        final error = ErrorHandler().handleError(e, stack);
+        context.showError(error);
       }
     }
   }
@@ -127,18 +122,61 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     }
   }
 
+  void _showActiveLocationsSheet() {
+    final state = ref.read(locationTrackingProvider);
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.5,
+        maxChildSize: 0.8,
+        expand: false,
+        builder: (_, controller) => ListView.builder(
+          controller: controller,
+          itemCount: state.activeLocations.length,
+          itemBuilder: (_, i) {
+            final ping = state.activeLocations[i];
+            return ListTile(
+              leading: AvatarWidget(
+                name: ping.employeeName,
+                size: AvatarSize.small,
+              ),
+              title: Text(ping.employeeName),
+              subtitle: Text(
+                '${ping.latitude.toStringAsFixed(4)}, ${ping.longitude.toStringAsFixed(4)}',
+              ),
+              trailing: StatusBadge(
+                label: DateFormat('h:mm a').format(ping.timestamp),
+                variant: StatusBadgeVariant.success,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final userState = ref.watch(authStateProvider);
     final activeLocationsAsync = ref.watch(activeLocationsProvider);
     final isManager =
         userState.value?.role == 'manager' || userState.value?.role == 'admin';
+    final trackingState = ref.watch(locationTrackingProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Live Location'),
         centerTitle: true,
         actions: [
+          if (trackingState.activeLocations.isNotEmpty)
+            IconButton(
+              icon: Badge(
+                label: Text('${trackingState.activeLocations.length}'),
+                child: const Icon(Icons.people),
+              ),
+              onPressed: _showActiveLocationsSheet,
+              tooltip: 'Active locations',
+            ),
           IconButton(
             icon: const Icon(Icons.my_location),
             onPressed: _getCurrentLocation,
@@ -158,46 +196,16 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
           ? const Center(child: CircularProgressIndicator())
           : activeLocationsAsync.when(
               loading: () => _buildMap(const []),
-              error: (error, stack) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.location_off,
-                        size: 64, color: AppTheme.errorColor),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Location Error: $error',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: () {
-                        ref.invalidate(activeLocationsProvider);
-                        _getCurrentLocation();
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () async {
-                        try {
-                          await Geolocator.openAppSettings();
-                        } catch (e) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text('Could not open settings: $e')),
-                            );
-                          }
-                        }
-                      },
-                      child: const Text('Open Location Settings'),
-                    ),
-                  ],
-                ),
-              ),
+              error: (error, stack) {
+                final appError = ErrorHandler().handleError(error, stack);
+                return ErrorStateWidget(
+                  message: appError.message,
+                  onRetry: () {
+                    ref.invalidate(activeLocationsProvider);
+                    _getCurrentLocation();
+                  },
+                );
+              },
               data: (pings) => _buildMap(pings, isManager: isManager),
             ),
       floatingActionButton: Column(
@@ -206,11 +214,11 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
           FloatingActionButton(
             heroTag: 'center_location',
             mini: true,
-            backgroundColor: Colors.white,
-            child: const Icon(Icons.my_location, color: AppTheme.primaryColor),
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            child: Icon(Icons.my_location, color: AppTheme.primaryColor),
             onPressed: _centerOnMyLocation,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppTheme.spacingSm),
           if (_currentPosition != null)
             FloatingActionButton(
               heroTag: 'ping_location',
@@ -222,7 +230,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: _buildBottomBar(),
+      bottomNavigationBar: _buildBottomBar(trackingState),
     );
   }
 
@@ -242,7 +250,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
               width: 20,
               height: 20,
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.2),
+                color: AppTheme.primaryColor.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
             ),
@@ -273,10 +281,10 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
             child: Container(
               decoration: BoxDecoration(
                 color: AppTheme.accentColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 4,
                     offset: const Offset(0, 2),
                   ),
@@ -287,7 +295,7 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.person, size: 16, color: Colors.black),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: AppTheme.spacing2xs),
                   Flexible(
                     child: Text(
                       ping.employeeName.split(' ').first,
@@ -327,49 +335,74 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
-    final state = ref.watch(locationTrackingProvider);
+  Widget _buildBottomBar(LocationTrackingState state) {
+    final theme = Theme.of(context);
 
-    return BottomAppBar(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  state.activeLocations.isNotEmpty
-                      ? 'Showing ${state.activeLocations.length} active locations'
-                      : 'Showing your location',
-                  style: const TextStyle(fontWeight: FontWeight.w500),
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTheme.spacingMd,
+            vertical: AppTheme.spacingSm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      state.activeLocations.isNotEmpty
+                          ? '${state.activeLocations.length} active'
+                          : 'Tracking active',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      state.isTracking ? 'Live tracking on' : 'Tracking off',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: state.isTracking
+                            ? AppTheme.successColor
+                            : AppTheme.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            if (_currentPosition != null)
-              ElevatedButton.icon(
-                onPressed: _pingLocation,
-                icon: const Icon(Icons.pin_drop),
-                label: const Text('Ping'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryColor,
-                  foregroundColor: Colors.white,
+              if (_currentPosition != null) ...[
+                const SizedBox(width: AppTheme.spacingSm),
+                CustomButton(
+                  text: 'Ping',
+                  onPressed: _pingLocation,
+                  variant: CustomButtonVariant.outline,
+                  size: CustomButtonSize.small,
+                  icon: Icons.pin_drop,
                 ),
+                const SizedBox(width: AppTheme.spacingSm),
+              ],
+              CustomButton(
+                text: state.isTracking ? 'Stop' : 'Track',
+                onPressed: _toggleTracking,
+                variant: state.isTracking
+                    ? CustomButtonVariant.error
+                    : CustomButtonVariant.primary,
+                size: CustomButtonSize.small,
+                icon: state.isTracking ? Icons.stop : Icons.play_arrow,
               ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: _toggleTracking,
-              icon: Icon(state.isTracking ? Icons.stop : Icons.play_arrow),
-              label: Text(state.isTracking ? 'Stop' : 'Track'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: state.isTracking
-                    ? AppTheme.errorColor
-                    : AppTheme.primaryColor,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -379,22 +412,42 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
     showModalBottomSheet(
       context: context,
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppTheme.spacingLg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              ping.employeeName,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                AvatarWidget(
+                  name: ping.employeeName,
+                  size: AvatarSize.medium,
+                ),
+                const SizedBox(width: AppTheme.spacingMd),
+                Expanded(
+                  child: Text(
+                    ping.employeeName,
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            _buildInfoRow('Employee ID', ping.employeeId),
-            _buildInfoRow('Latitude', ping.latitude.toStringAsFixed(6)),
-            _buildInfoRow('Longitude', ping.longitude.toStringAsFixed(6)),
-            _buildInfoRow('Accuracy', '${ping.accuracy.toStringAsFixed(1)}m'),
-            _buildInfoRow(
-                'Last Updated', DateFormat('h:mm a').format(ping.timestamp)),
+            const SizedBox(height: AppTheme.spacingLg),
+            CustomCard(
+              variant: CustomCardVariant.outlined,
+              child: Column(
+                children: [
+                  _buildInfoRow('Employee ID', ping.employeeId),
+                  _buildInfoRow('Latitude', ping.latitude.toStringAsFixed(6)),
+                  _buildInfoRow('Longitude', ping.longitude.toStringAsFixed(6)),
+                  _buildInfoRow(
+                      'Accuracy', '${ping.accuracy.toStringAsFixed(1)}m'),
+                  _buildInfoRow('Last Updated',
+                      DateFormat('h:mm a').format(ping.timestamp)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -403,11 +456,11 @@ class _LocationScreenState extends ConsumerState<LocationScreen> {
 
   Widget _buildInfoRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: AppTheme.spacingXs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: TextStyle(color: Colors.grey[600])),
+          Text(label, style: TextStyle(color: AppTheme.textSecondary)),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
       ),
