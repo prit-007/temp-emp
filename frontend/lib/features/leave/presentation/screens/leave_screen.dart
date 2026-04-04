@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:emp_manage_system/core/theme/app_theme.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/leave/data/models/leave_balance.dart';
 import 'package:emp_manage_system/features/leave/data/models/leave_request.dart';
 import 'package:emp_manage_system/features/leave/presentation/providers/leave_provider.dart';
@@ -15,7 +16,6 @@ class LeaveScreen extends ConsumerWidget {
     final balancesAsync = ref.watch(leaveBalancesProvider);
     final requestsAsync = ref.watch(myLeaveRequestsProvider);
     final leaveTypesAsync = ref.watch(leaveTypesProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -40,64 +40,50 @@ class LeaveScreen extends ConsumerWidget {
         label: const Text('Apply Leave', style: TextStyle(color: Colors.white)),
       ),
       body: balancesAsync.when(
-        loading: () => _buildShimmerLoading(isDark),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: AppTheme.errorColor),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(leaveBalancesProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        loading: () => _buildShimmerLoading(context),
+        error: (error, stack) {
+          final appError = ErrorHandler().handleError(error, stack);
+          return ErrorStateWidget(
+            message: appError.message,
+            onRetry: () => ref.invalidate(leaveBalancesProvider),
+          );
+        },
         data: (balances) {
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTheme.spacingMd),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Leave Balance',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                _buildSectionTitle(context, 'Leave Balance'),
+                const SizedBox(height: AppTheme.spacingMd),
                 if (balances.isEmpty)
-                  _buildEmptyState(
+                  EmptyState(
                     icon: Icons.account_balance_wallet,
-                    message: 'No leave balances found',
+                    title: 'No leave balances',
+                    message: 'Contact your admin to set up leave types',
                   )
                 else
                   ...balances
                       .map((balance) => _buildBalanceCard(context, balance)),
-                const SizedBox(height: 24),
-                const Text(
-                  'My Leave Requests',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppTheme.spacingLg),
+                _buildSectionTitle(context, 'My Leave Requests'),
+                const SizedBox(height: AppTheme.spacingMd),
                 requestsAsync.when(
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
-                  error: (error, stack) =>
-                      Text('Error loading requests: $error'),
+                  error: (error, stack) {
+                    final appError = ErrorHandler().handleError(error, stack);
+                    return ErrorStateWidget(
+                      message: appError.message,
+                      onRetry: () => ref.invalidate(myLeaveRequestsProvider),
+                    );
+                  },
                   data: (requests) {
                     if (requests.isEmpty) {
-                      return _buildEmptyState(
+                      return EmptyState(
                         icon: Icons.event_busy,
-                        message: 'No leave requests yet',
+                        title: 'No leave requests',
+                        message: 'Tap the button below to apply for leave',
                       );
                     }
                     return Column(
@@ -116,9 +102,20 @@ class LeaveScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildShimmerLoading(bool isDark) {
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    return Text(
+      title,
+      style: theme.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  Widget _buildShimmerLoading(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppTheme.spacingMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -129,9 +126,9 @@ class LeaveScreen extends ConsumerWidget {
               children: List.generate(
                 3,
                 (index) => Card(
-                  margin: const EdgeInsets.only(bottom: 12),
+                  margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(AppTheme.spacingMd),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -139,33 +136,23 @@ class LeaveScreen extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Container(
-                              width: 120,
-                              height: 16,
-                              color: Colors.white,
-                            ),
+                                width: 120, height: 16, color: Colors.white),
                             Container(
-                              width: 80,
-                              height: 16,
-                              color: Colors.white,
-                            ),
+                                width: 80, height: 16, color: Colors.white),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppTheme.spacingSm),
                         Container(
-                          width: double.infinity,
-                          height: 8,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(height: 8),
+                            width: double.infinity,
+                            height: 8,
+                            color: Colors.white),
+                        const SizedBox(height: AppTheme.spacing2xs),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: List.generate(
                             4,
                             (i) => Container(
-                              width: 40,
-                              height: 30,
-                              color: Colors.white,
-                            ),
+                                width: 40, height: 30, color: Colors.white),
                           ),
                         ),
                       ],
@@ -180,98 +167,96 @@ class LeaveScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState({required IconData icon, required String message}) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          children: [
-            Icon(icon, size: 64, color: Colors.grey[400]),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              style: TextStyle(color: Colors.grey[600], fontSize: 16),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildBalanceCard(BuildContext context, LeaveBalance balance) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
+    final theme = Theme.of(context);
+    final usagePercent = balance.totalAvailable > 0
+        ? balance.used / balance.totalAvailable
+        : 0.0;
+
+    return CustomCard(
+      variant: CustomCardVariant.elevated,
+      margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
+      padding: const EdgeInsets.all(AppTheme.spacingMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
                   balance.leaveTypeName,
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Text(
-                  '${balance.available} available',
-                  style: const TextStyle(
-                    color: AppTheme.successColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(
-              value: balance.totalAvailable > 0
-                  ? balance.used / balance.totalAvailable
-                  : 0,
-              backgroundColor: isDark ? AppTheme.darkCard : Colors.grey[200],
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(AppTheme.accentColor),
+              ),
+              StatusBadge(
+                label: '${balance.available.toStringAsFixed(1)} available',
+                variant: balance.available > 0
+                    ? StatusBadgeVariant.success
+                    : StatusBadgeVariant.error,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppTheme.spacingSm),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+            child: LinearProgressIndicator(
+              value: usagePercent,
+              backgroundColor: theme.colorScheme.surfaceVariant,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                usagePercent > 0.8
+                    ? AppTheme.errorColor
+                    : AppTheme.primaryColor,
+              ),
               minHeight: 8,
             ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildBalanceStat(
-                    'Total', '${balance.totalAvailable}', AppTheme.infoColor),
-                _buildBalanceStat(
-                    'Used', '${balance.used}', AppTheme.errorColor),
-                _buildBalanceStat(
-                    'Pending', '${balance.pending}', AppTheme.warningColor),
-                _buildBalanceStat(
-                    'Available', '${balance.available}', AppTheme.successColor),
-              ],
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: AppTheme.spacingSm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildBalanceStat(
+                  'Total',
+                  balance.totalAvailable.toStringAsFixed(1),
+                  AppTheme.infoColor,
+                  context),
+              _buildBalanceStat('Used', balance.used.toStringAsFixed(1),
+                  AppTheme.errorColor, context),
+              _buildBalanceStat('Pending', balance.pending.toStringAsFixed(1),
+                  AppTheme.warningColor, context),
+              _buildBalanceStat(
+                  'Available',
+                  balance.available.toStringAsFixed(1),
+                  AppTheme.successColor,
+                  context),
+            ],
+          ),
+        ],
       ),
-    );
+    )
+        .animate()
+        .fadeIn(duration: 400.ms)
+        .slideY(begin: 0.1, duration: 400.ms, curve: Curves.easeOut);
   }
 
-  Widget _buildBalanceStat(String label, String value, Color color) {
+  Widget _buildBalanceStat(
+      String label, String value, Color color, BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       children: [
         Text(
           value,
-          style: TextStyle(
-            fontSize: 16,
+          style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.bold,
             color: color,
           ),
         ),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 11,
-            color: Colors.grey[600],
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: AppTheme.textSecondary,
           ),
         ),
       ],
@@ -280,12 +265,7 @@ class LeaveScreen extends ConsumerWidget {
 
   Widget _buildRequestCard(
       BuildContext context, WidgetRef ref, LeaveRequest request) {
-    final statusColors = {
-      'approved': AppTheme.successColor,
-      'rejected': AppTheme.errorColor,
-      'pending': AppTheme.warningColor,
-      'cancelled': Colors.grey,
-    };
+    final statusVariant = _statusToVariant(request.status);
 
     return Dismissible(
       key: Key(request.id),
@@ -294,8 +274,11 @@ class LeaveScreen extends ConsumerWidget {
           : DismissDirection.none,
       background: Container(
         alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        color: AppTheme.errorColor,
+        padding: const EdgeInsets.only(right: AppTheme.spacingMd),
+        decoration: BoxDecoration(
+          color: AppTheme.errorColor,
+          borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        ),
         child: const Icon(Icons.cancel, color: Colors.white),
       ),
       confirmDismiss: (direction) async {
@@ -336,28 +319,26 @@ class LeaveScreen extends ConsumerWidget {
               ),
             );
           }
-        } catch (e) {
+        } catch (e, stack) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Failed to cancel: $e'),
-                backgroundColor: AppTheme.errorColor,
-              ),
-            );
+            final error = ErrorHandler().handleError(e, stack);
+            context.showError(error);
           }
         }
       },
-      child: Card(
-        margin: const EdgeInsets.only(bottom: 12),
+      child: CustomCard(
+        variant: CustomCardVariant.outlined,
+        margin: const EdgeInsets.only(bottom: AppTheme.spacingSm),
+        padding: const EdgeInsets.all(AppTheme.spacingSm),
         child: ListTile(
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              const EdgeInsets.symmetric(horizontal: AppTheme.spacingSm),
           leading: Container(
             width: 4,
             height: 40,
             decoration: BoxDecoration(
-              color: statusColors[request.status] ?? Colors.grey,
-              borderRadius: BorderRadius.circular(2),
+              color: _statusToColor(request.status),
+              borderRadius: BorderRadius.circular(AppTheme.radiusXs),
             ),
           ),
           title: Text(
@@ -371,34 +352,57 @@ class LeaveScreen extends ConsumerWidget {
               Text(
                 '${DateFormat('MMM d').format(request.startDate)} - ${DateFormat('MMM d').format(request.endDate)} (${request.daysRequested.toStringAsFixed(1)} days)',
               ),
-              const SizedBox(height: 2),
-              Text(
-                request.reason,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey[600]),
-              ),
+              if (request.reason.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  request.reason,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: AppTheme.textSecondary),
+                ),
+              ],
             ],
           ),
-          trailing: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: (statusColors[request.status] ?? Colors.grey)
-                  .withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              request.status.toUpperCase(),
-              style: TextStyle(
-                color: statusColors[request.status] ?? Colors.grey,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+          trailing: StatusBadge(
+            label: request.status.toUpperCase(),
+            variant: statusVariant,
           ),
         ),
       ),
-    );
+    )
+        .animate()
+        .fadeIn(duration: 300.ms)
+        .slideX(begin: -0.1, duration: 300.ms, curve: Curves.easeOut);
+  }
+
+  StatusBadgeVariant _statusToVariant(String status) {
+    switch (status) {
+      case 'approved':
+        return StatusBadgeVariant.success;
+      case 'rejected':
+        return StatusBadgeVariant.error;
+      case 'pending':
+        return StatusBadgeVariant.warning;
+      case 'cancelled':
+        return StatusBadgeVariant.neutral;
+      default:
+        return StatusBadgeVariant.neutral;
+    }
+  }
+
+  Color _statusToColor(String status) {
+    switch (status) {
+      case 'approved':
+        return AppTheme.successColor;
+      case 'rejected':
+        return AppTheme.errorColor;
+      case 'pending':
+        return AppTheme.warningColor;
+      case 'cancelled':
+        return AppTheme.textSecondary;
+      default:
+        return AppTheme.textSecondary;
+    }
   }
 
   void _showApplyLeaveDialog(BuildContext context, WidgetRef ref,
@@ -425,7 +429,10 @@ class LeaveScreen extends ConsumerWidget {
                       height: 40,
                       child: Center(child: CircularProgressIndicator()),
                     ),
-                    error: (error, stack) => Text('Error: $error'),
+                    error: (error, stack) {
+                      final appError = ErrorHandler().handleError(error, stack);
+                      return Text('Error: ${appError.message}');
+                    },
                     data: (leaveTypes) {
                       if (selectedLeaveType == null && leaveTypes.isNotEmpty) {
                         selectedLeaveType = leaveTypes.first['id']?.toString();
@@ -448,7 +455,7 @@ class LeaveScreen extends ConsumerWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppTheme.spacingMd),
                   InkWell(
                     onTap: () async {
                       final picked = await showDatePicker(
@@ -471,7 +478,7 @@ class LeaveScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppTheme.spacingMd),
                   InkWell(
                     onTap: () async {
                       final picked = await showDatePicker(
@@ -493,7 +500,7 @@ class LeaveScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppTheme.spacingMd),
                   TextFormField(
                     controller: reasonController,
                     decoration: const InputDecoration(labelText: 'Reason'),
@@ -554,14 +561,10 @@ class LeaveScreen extends ConsumerWidget {
                       ),
                     );
                   }
-                } catch (e) {
+                } catch (e, stack) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Failed to submit leave request: $e'),
-                        backgroundColor: AppTheme.errorColor,
-                      ),
-                    );
+                    final error = ErrorHandler().handleError(e, stack);
+                    context.showError(error);
                   }
                 }
               },
