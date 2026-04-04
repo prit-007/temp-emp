@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import 'package:simple_ripple_animation/simple_ripple_animation.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:emp_manage_system/core/theme/app_theme.dart';
+import 'package:emp_manage_system/core/core.dart';
 import 'package:emp_manage_system/features/attendance/presentation/providers/attendance_provider.dart';
 
 class AttendanceScreen extends ConsumerStatefulWidget {
@@ -16,40 +17,30 @@ class AttendanceScreen extends ConsumerStatefulWidget {
 class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
   DateTime _selectedDate = DateTime.now();
 
-  void _handlePunch() {
+  Future<void> _handlePunch() async {
     final summary = ref.read(todaySummaryProvider).value;
     final isPunchedIn = summary != null &&
         summary.punchInTime != null &&
         summary.punchOutTime == null;
 
-    if (isPunchedIn) {
-      ref.read(punchOutProvider.future).then((_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Punched out successfully')),
-          );
-        }
-      }).catchError((e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to punch out: $e')),
-          );
-        }
-      });
-    } else {
-      ref.read(punchInProvider.future).then((_) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Punched in successfully')),
-          );
-        }
-      }).catchError((e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to punch in: $e')),
-          );
-        }
-      });
+    try {
+      if (isPunchedIn) {
+        await ref.read(punchOutProvider.future);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Punched out successfully')),
+        );
+      } else {
+        await ref.read(punchInProvider.future);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Punched in successfully')),
+        );
+      }
+    } catch (e, stack) {
+      if (!mounted) return;
+      final error = ErrorHandler().handleError(e, stack);
+      context.showError(error);
     }
   }
 
@@ -64,7 +55,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     final summaryAsync = ref.watch(todaySummaryProvider);
     final punchInAsync = ref.watch(punchInProvider);
     final punchOutAsync = ref.watch(punchOutProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final weekDays = _getWeekDays();
 
     return Scaffold(
@@ -80,23 +70,14 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
         ],
       ),
       body: summaryAsync.when(
-        loading: () => _buildShimmerLoading(isDark),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline,
-                  size: 48, color: AppTheme.errorColor),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(todaySummaryProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        loading: () => _buildShimmerLoading(),
+        error: (error, stack) {
+          final appError = ErrorHandler().handleError(error, stack);
+          return ErrorStateWidget(
+            message: appError.message,
+            onRetry: () => ref.invalidate(todaySummaryProvider),
+          );
+        },
         data: (summary) {
           final isPunchedIn =
               summary?.punchInTime != null && summary?.punchOutTime == null;
@@ -105,147 +86,164 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
           final isPunching = punchInAsync.isLoading || punchOutAsync.isLoading;
 
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppTheme.spacingMd),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            if (isPunchedIn)
-                              RippleAnimation(
-                                color: AppTheme.successColor,
-                                ripplesCount: 3,
-                                duration: const Duration(milliseconds: 1500),
-                                minRadius: 60,
-                                repeat: true,
-                                child: const SizedBox(
-                                  width: 120,
-                                  height: 120,
-                                ),
-                              ),
-                            GestureDetector(
-                              onTap: isPunching ? null : _handlePunch,
-                              child: Container(
+                // Punch clock card
+                CustomCard(
+                  variant: CustomCardVariant.elevated,
+                  padding: const EdgeInsets.all(AppTheme.spacingLg),
+                  child: Column(
+                    children: [
+                      // Punch button with ripple
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (isPunchedIn)
+                            RippleAnimation(
+                              color:
+                                  AppTheme.successColor.withValues(alpha: 0.3),
+                              ripplesCount: 3,
+                              duration: const Duration(milliseconds: 1500),
+                              minRadius: 60,
+                              repeat: true,
+                              child: const SizedBox(
                                 width: 120,
                                 height: 120,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isPunchedIn
-                                      ? AppTheme.successColor
-                                      : AppTheme.accentColor,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: (isPunchedIn
-                                              ? AppTheme.successColor
-                                              : AppTheme.accentColor)
-                                          .withOpacity(0.4),
-                                      blurRadius: 20,
-                                      spreadRadius: 5,
-                                    ),
-                                  ],
-                                ),
-                                child: isPunching
-                                    ? const SizedBox(
-                                        width: 32,
-                                        height: 32,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 3,
-                                        ),
-                                      )
-                                    : Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            isPunchedIn
-                                                ? Icons.logout
-                                                : Icons.login,
-                                            color: isDark
-                                                ? Colors.black
-                                                : Colors.white,
-                                            size: 32,
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            isPunchedIn
-                                                ? 'PUNCH OUT'
-                                                : 'PUNCH IN',
-                                            style: TextStyle(
-                                              color: isDark
-                                                  ? Colors.black
-                                                  : Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          DateFormat('EEEE, MMM d').format(DateTime.now()),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
+                          GestureDetector(
+                            onTap: isPunching ? null : _handlePunch,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 300),
+                              width: 120,
+                              height: 120,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: isPunchedIn
+                                    ? AppTheme.successGradient
+                                    : AppTheme.primaryGradient,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (isPunchedIn
+                                            ? AppTheme.successColor
+                                            : AppTheme.primaryColor)
+                                        .withValues(alpha: 0.4),
+                                    blurRadius: 20,
+                                    spreadRadius: 5,
+                                  ),
+                                ],
+                              ),
+                              child: isPunching
+                                  ? const SizedBox(
+                                      width: 32,
+                                      height: 32,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 3,
+                                      ),
+                                    )
+                                  : Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          isPunchedIn
+                                              ? Icons.logout_rounded
+                                              : Icons.login_rounded,
+                                          color: Colors.white,
+                                          size: 32,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          isPunchedIn
+                                              ? 'PUNCH OUT'
+                                              : 'PUNCH IN',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isPunchedIn && summary != null
-                              ? 'Punched in at ${DateFormat('h:mm a').format(summary.punchInTime!)}'
-                              : 'Tap to punch in',
-                          style: TextStyle(
-                            color: isPunchedIn
-                                ? AppTheme.successColor
-                                : Colors.grey,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.spacingMd),
+                      Text(
+                        DateFormat('EEEE, MMM d').format(DateTime.now()),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                      ),
+                      const SizedBox(height: AppTheme.spacing2xs),
+                      Text(
+                        isPunchedIn && summary != null
+                            ? 'Punched in at ${DateFormat('h:mm a').format(summary.punchInTime!)}'
+                            : 'Tap to punch in',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: isPunchedIn
+                                  ? AppTheme.successColor
+                                  : AppTheme.textSecondary,
+                            ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 16),
+                ).animate().fadeIn(duration: 500.ms).scale(
+                    begin: const Offset(0.95, 0.95),
+                    duration: 500.ms,
+                    curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingMd),
+
+                // Summary cards
                 Row(
                   children: [
                     Expanded(
-                      child: _buildSummaryCard(
-                        icon: Icons.access_time,
-                        label: 'Total Hours',
+                      child: StatCard(
+                        title: 'Total Hours',
                         value: '${totalHours.toStringAsFixed(1)}h',
+                        icon: Icons.access_time,
                         color: AppTheme.infoColor,
-                      ),
+                      )
+                          .animate()
+                          .fadeIn(duration: 400.ms, delay: 100.ms)
+                          .slideY(
+                              begin: 0.2,
+                              duration: 400.ms,
+                              curve: Curves.easeOut),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: AppTheme.spacingSm),
                     Expanded(
-                      child: _buildSummaryCard(
-                        icon: Icons.coffee,
-                        label: 'Break Time',
+                      child: StatCard(
+                        title: 'Break Time',
                         value: '${breakMinutes}m',
+                        icon: Icons.coffee,
                         color: AppTheme.warningColor,
-                      ),
+                      )
+                          .animate()
+                          .fadeIn(duration: 400.ms, delay: 200.ms)
+                          .slideY(
+                              begin: 0.2,
+                              duration: 400.ms,
+                              curve: Curves.easeOut),
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                const Text(
+                const SizedBox(height: AppTheme.spacingLg),
+
+                // Week day selector
+                Text(
                   'This Week',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ).animate().fadeIn(duration: 400.ms, delay: 300.ms).slideX(
+                    begin: -0.1, duration: 400.ms, curve: Curves.easeOut),
+                const SizedBox(height: AppTheme.spacingMd),
                 SizedBox(
                   height: 80,
                   child: ListView.builder(
@@ -260,24 +258,37 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                         onTap: () => setState(() => _selectedDate = day),
                         child: Container(
                           width: 56,
-                          margin: const EdgeInsets.only(right: 8),
+                          margin:
+                              const EdgeInsets.only(right: AppTheme.spacingSm),
                           decoration: BoxDecoration(
+                            gradient:
+                                isSelected ? AppTheme.primaryGradient : null,
                             color: isSelected
-                                ? AppTheme.primaryColor
+                                ? null
                                 : isToday
-                                    ? AppTheme.primaryColor.withOpacity(0.1)
-                                    : isDark
-                                        ? AppTheme.darkCard
-                                        : Colors.grey[100],
-                            borderRadius: BorderRadius.circular(12),
+                                    ? AppTheme.primaryColor
+                                        .withValues(alpha: 0.1)
+                                    : Theme.of(context).colorScheme.surface,
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusMd),
                             border: Border.all(
                               color: isSelected
-                                  ? AppTheme.primaryColor
+                                  ? Colors.transparent
                                   : isToday
                                       ? AppTheme.accentColor
                                       : Colors.transparent,
                               width: 2,
                             ),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: AppTheme.primaryColor
+                                          .withValues(alpha: 0.3),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -287,21 +298,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                                 style: TextStyle(
                                   color: isSelected
                                       ? Colors.white
-                                      : isDark
-                                          ? Colors.grey[400]
-                                          : Colors.grey[600],
+                                      : isToday
+                                          ? AppTheme.primaryDark
+                                          : AppTheme.textSecondary,
                                   fontSize: 12,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '${day.day}',
                                 style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : isDark
-                                          ? Colors.white
-                                          : Colors.black87,
+                                  color: isSelected ? Colors.white : null,
                                   fontWeight: FontWeight.bold,
                                   fontSize: 18,
                                 ),
@@ -309,53 +319,56 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                             ],
                           ),
                         ),
-                      );
+                      )
+                          .animate()
+                          .fadeIn(
+                              duration: 300.ms, delay: (300 + index * 50).ms)
+                          .scale(
+                              begin: const Offset(0.9, 0.9),
+                              duration: 300.ms,
+                              curve: Curves.easeOut);
                     },
                   ),
                 ),
-                const SizedBox(height: 24),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Status',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                const SizedBox(height: AppTheme.spacingLg),
+
+                // Status card
+                CustomCard(
+                  variant: CustomCardVariant.outlined,
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isPunchedIn
+                              ? AppTheme.successColor
+                              : AppTheme.textSecondary,
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Container(
-                              width: 12,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: isPunchedIn
-                                    ? AppTheme.successColor
-                                    : Colors.grey,
-                              ),
+                      ),
+                      const SizedBox(width: AppTheme.spacingSm),
+                      Text(
+                        summary?.status?.toUpperCase() ?? 'NOT RECORDED',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: isPunchedIn
+                                  ? AppTheme.successColor
+                                  : AppTheme.textSecondary,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              summary?.status?.toUpperCase() ?? 'NOT RECORDED',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w500,
-                                color: isPunchedIn
-                                    ? AppTheme.successColor
-                                    : Colors.grey,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
+                      const Spacer(),
+                      StatusBadge(
+                        label: DateFormat('MMM d').format(DateTime.now()),
+                        variant: isPunchedIn
+                            ? StatusBadgeVariant.success
+                            : StatusBadgeVariant.neutral,
+                      ),
+                    ],
                   ),
-                ),
+                ).animate().fadeIn(duration: 400.ms, delay: 700.ms).slideY(
+                    begin: 0.1, duration: 400.ms, curve: Curves.easeOut),
               ],
             ),
           );
@@ -364,80 +377,47 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
     );
   }
 
-  Widget _buildSummaryCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 8),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildShimmerLoading() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-  Widget _buildShimmerLoading(bool isDark) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppTheme.spacingMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Shimmer.fromColors(
             baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
             highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      width: 150,
-                      height: 16,
+            child: CustomCard(
+              variant: CustomCardVariant.elevated,
+              padding: const EdgeInsets.all(AppTheme.spacingLg),
+              child: Column(
+                children: [
+                  Container(
+                    width: 120,
+                    height: 120,
+                    decoration: const BoxDecoration(
                       color: Colors.white,
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: 100,
-                      height: 14,
-                      color: Colors.white,
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  Container(
+                    width: 150,
+                    height: 16,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(height: AppTheme.spacing2xs),
+                  Container(
+                    width: 100,
+                    height: 14,
+                    color: Colors.white,
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppTheme.spacingMd),
           Row(
             children: [
               Expanded(
@@ -445,77 +425,42 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
                   highlightColor:
                       isDark ? Colors.grey[700]! : Colors.grey[100]!,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: 60,
-                            height: 20,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            width: 50,
-                            height: 12,
-                            color: Colors.white,
-                          ),
-                        ],
-                      ),
+                  child: Container(
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppTheme.spacingSm),
               Expanded(
                 child: Shimmer.fromColors(
                   baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
                   highlightColor:
                       isDark ? Colors.grey[700]! : Colors.grey[100]!,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 8),
-                          Container(
-                            width: 60,
-                            height: 20,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(height: 4),
-                          Container(
-                            width: 50,
-                            height: 12,
-                            color: Colors.white,
-                          ),
-                        ],
-                      ),
+                  child: Container(
+                    height: 100,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppTheme.spacingLg),
           Shimmer.fromColors(
             baseColor: isDark ? Colors.grey[800]! : Colors.grey[300]!,
             highlightColor: isDark ? Colors.grey[700]! : Colors.grey[100]!,
             child: Container(
               height: 80,
-              color: Colors.white,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              ),
             ),
           ),
         ],
