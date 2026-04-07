@@ -16,11 +16,11 @@ func SetupTestDB(t *testing.T) (*goqu.Database, func()) {
 	if err != nil {
 		t.Fatalf("failed to create temp db file: %v", err)
 	}
-	tmpFile.Close()
+	_ = tmpFile.Close()
 
 	sqlDB, err := sql.Open("sqlite", tmpFile.Name()+"?_foreign_keys=on&_time_format=sqlite&_loc=UTC")
 	if err != nil {
-		os.Remove(tmpFile.Name())
+		_ = os.Remove(tmpFile.Name())
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
 	sqlDB.SetMaxOpenConns(1)
@@ -30,14 +30,14 @@ func SetupTestDB(t *testing.T) (*goqu.Database, func()) {
 
 	err = runMigrations(db)
 	if err != nil {
-		sqlDB.Close()
-		os.Remove(tmpFile.Name())
+		_ = sqlDB.Close()
+		_ = os.Remove(tmpFile.Name())
 		t.Fatalf("failed to run migrations: %v", err)
 	}
 
 	cleanup := func() {
-		sqlDB.Close()
-		os.Remove(tmpFile.Name())
+		_ = sqlDB.Close()
+		_ = os.Remove(tmpFile.Name())
 	}
 
 	return db, cleanup

@@ -44,7 +44,7 @@ func PanicRecovery(logger *zap.Logger) fiber.Handler {
 					zap.String("method", c.Method()),
 				)
 				c.Status(http.StatusInternalServerError)
-				c.JSON(fiber.Map{
+				_ = c.JSON(fiber.Map{
 					"status":  "error",
 					"message": "internal server error",
 				})

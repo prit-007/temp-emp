@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"strconv"
@@ -18,11 +19,12 @@ type migrationRecord struct {
 }
 
 func getAppliedMigrations(db *sql.DB) ([]migrationRecord, error) {
-	rows, err := db.Query("SELECT id, executed_at FROM gorp_migrations ORDER BY id")
+	ctx := context.Background()
+	rows, err := db.QueryContext(ctx, "SELECT id, executed_at FROM gorp_migrations ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var records []migrationRecord
 	for rows.Next() {
@@ -50,7 +52,7 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			migrations := &migrate.FileMigrationSource{
 				Dir: "database/migrations",
@@ -87,7 +89,7 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			migrations := &migrate.FileMigrationSource{
 				Dir: "database/migrations",
@@ -123,7 +125,7 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			migrations := &migrate.FileMigrationSource{
 				Dir: "database/migrations",
@@ -178,7 +180,7 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer db.Close()
+			defer func() { _ = db.Close() }()
 
 			migrations := &migrate.FileMigrationSource{
 				Dir: "database/migrations",

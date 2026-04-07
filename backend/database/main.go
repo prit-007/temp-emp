@@ -54,6 +54,10 @@ func sqliteDBConnection(cfg config.DBConfig) (*goqu.Database, error) {
 	if err != nil {
 		return nil, err
 	}
-	sqliteDB.Exec("PRAGMA foreign_keys = ON")
-	return goqu.New(SQLITE, sqliteDB), nil
+	if _, err := sqliteDB.Exec("PRAGMA foreign_keys = ON"); err != nil {
+		_ = sqliteDB.Close()
+		return nil, err
+	}
+	db := goqu.New(SQLITE, sqliteDB)
+	return db, nil
 }

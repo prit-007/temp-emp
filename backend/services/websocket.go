@@ -48,7 +48,7 @@ func (m *WebSocketManager) Unregister(client WSClient) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.clients, client)
-	client.Close()
+	_ = client.Close()
 }
 
 // BroadcastLocation sends a location update to all connected clients
@@ -142,7 +142,7 @@ func (m *WebSocketManager) Close() error {
 	defer m.mu.Unlock()
 
 	for client := range m.clients {
-		client.Close()
+		_ = client.Close()
 	}
 	m.clients = make(map[WSClient]bool)
 	close(m.done)

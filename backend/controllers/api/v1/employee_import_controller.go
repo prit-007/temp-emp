@@ -49,14 +49,14 @@ func (ctrl *EmployeeImportController) PreviewImport(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.JSONError(c, http.StatusInternalServerError, "error opening file")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fileHeader := make([]byte, 512)
 	_, err = f.Read(fileHeader)
 	if err != nil {
 		return utils.JSONError(c, http.StatusInternalServerError, "error reading file")
 	}
-	f.Seek(0, 0)
+	_, _ = f.Seek(0, 0)
 
 	fileData := make([]byte, file.Size)
 	_, err = f.Read(fileData)
@@ -67,11 +67,12 @@ func (ctrl *EmployeeImportController) PreviewImport(c *fiber.Ctx) error {
 	fileName := strings.ToLower(file.Filename)
 	var records []models.EmployeeImportRecord
 
-	if strings.HasSuffix(fileName, ".csv") {
+	switch {
+	case strings.HasSuffix(fileName, ".csv"):
 		records, err = ctrl.importService.ParseCSV(fileData, "")
-	} else if strings.HasSuffix(fileName, ".xlsx") || strings.HasSuffix(fileName, ".xls") {
+	case strings.HasSuffix(fileName, ".xlsx"), strings.HasSuffix(fileName, ".xls"):
 		records, err = ctrl.importService.ParseExcel(fileData, "")
-	} else {
+	default:
 		return utils.JSONFail(c, http.StatusBadRequest, "unsupported file type. use .csv, .xlsx, or .xls")
 	}
 
@@ -103,7 +104,7 @@ func (ctrl *EmployeeImportController) ExecuteImport(c *fiber.Ctx) error {
 	if err != nil {
 		return utils.JSONError(c, http.StatusInternalServerError, "error opening file")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	fileData := make([]byte, file.Size)
 	_, err = f.Read(fileData)
@@ -114,11 +115,12 @@ func (ctrl *EmployeeImportController) ExecuteImport(c *fiber.Ctx) error {
 	fileName := strings.ToLower(file.Filename)
 	var records []models.EmployeeImportRecord
 
-	if strings.HasSuffix(fileName, ".csv") {
+	switch {
+	case strings.HasSuffix(fileName, ".csv"):
 		records, err = ctrl.importService.ParseCSV(fileData, "")
-	} else if strings.HasSuffix(fileName, ".xlsx") || strings.HasSuffix(fileName, ".xls") {
+	case strings.HasSuffix(fileName, ".xlsx"), strings.HasSuffix(fileName, ".xls"):
 		records, err = ctrl.importService.ParseExcel(fileData, "")
-	} else {
+	default:
 		return utils.JSONFail(c, http.StatusBadRequest, "unsupported file type. use .csv, .xlsx, or .xls")
 	}
 

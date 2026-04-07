@@ -109,7 +109,7 @@ func (svc *EmployeeImportService) ParseExcel(data []byte, companyID string) ([]m
 	if err != nil {
 		return nil, apperr.BadRequest("invalid Excel file format")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	sheetName := f.GetSheetName(0)
 	if sheetName == "" {
