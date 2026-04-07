@@ -4,8 +4,9 @@ import (
 	"github.com/ThreeDotsLabs/watermill"
 	"github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream"
 	"github.com/ThreeDotsLabs/watermill/message"
-	"github.com/employeepro/backend/config"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/employeepro/backend/config"
 )
 
 type WatermillPublisher struct {

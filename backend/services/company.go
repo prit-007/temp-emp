@@ -2,6 +2,7 @@ package services
 
 import (
 	"database/sql"
+	"errors"
 
 	"github.com/employeepro/backend/models"
 	apperr "github.com/employeepro/backend/pkg/errors"
@@ -26,7 +27,7 @@ func (svc *CompanyService) GetUserModel() *models.UserModel {
 func (svc *CompanyService) CreateCompany(name, slug, description, ownerEmail string) (models.Company, error) {
 	owner, err := svc.userModel.GetByEmail(ownerEmail)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return models.Company{}, apperr.NotFound("user not found")
 		}
 		return models.Company{}, apperr.InternalWrap(err, "error fetching user")
@@ -65,7 +66,7 @@ func (svc *CompanyService) CreateCompany(name, slug, description, ownerEmail str
 func (svc *CompanyService) GetCompanyByID(companyID string) (models.Company, error) {
 	company, err := svc.companyModel.GetByID(companyID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return models.Company{}, apperr.CompanyNotFound()
 		}
 		return models.Company{}, apperr.InternalWrap(err, "error fetching company")
@@ -76,7 +77,7 @@ func (svc *CompanyService) GetCompanyByID(companyID string) (models.Company, err
 func (svc *CompanyService) GetCompanyBySlug(slug string) (models.Company, error) {
 	company, err := svc.companyModel.GetBySlug(slug)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return models.Company{}, apperr.CompanyNotFound()
 		}
 		return models.Company{}, apperr.InternalWrap(err, "error fetching company by slug")
@@ -95,7 +96,7 @@ func (svc *CompanyService) GetCompaniesForEmployee(employeeID string) ([]models.
 func (svc *CompanyService) VerifyMembership(companyID, employeeID string) (models.CompanyMember, error) {
 	member, err := svc.companyModel.GetMember(companyID, employeeID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return models.CompanyMember{}, apperr.NotCompanyMember()
 		}
 		return models.CompanyMember{}, apperr.InternalWrap(err, "error verifying membership")
@@ -103,7 +104,7 @@ func (svc *CompanyService) VerifyMembership(companyID, employeeID string) (model
 
 	company, err := svc.companyModel.GetByID(companyID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return models.CompanyMember{}, apperr.CompanyNotFound()
 		}
 		return models.CompanyMember{}, apperr.InternalWrap(err, "error fetching company")

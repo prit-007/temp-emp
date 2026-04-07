@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/ThreeDotsLabs/watermill/message"
-	"github.com/employeepro/backend/config"
 	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap/zaptest"
+
+	"github.com/employeepro/backend/config"
 )
 
 type mockWorker struct {

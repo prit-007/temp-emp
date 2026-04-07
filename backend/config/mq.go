@@ -7,7 +7,7 @@ type MQConfig struct {
 	DeadLetterQ   string `envconfig:"DEAD_LETTER_QUEUE"`
 	HandlerName   string `envconfig:"HANDLER_NAME"`
 	RedisHost     string `envconfig:"REDIS_HOST"`
-	RedisUsername  string `envconfig:"REDIS_USERNAME"`
-	RedisPassword  string `envconfig:"REDIS_PASSWORD"`
+	RedisUsername string `envconfig:"REDIS_USERNAME"`
+	RedisPassword string `envconfig:"REDIS_PASSWORD"`
 	ConsumerGroup string `envconfig:"CONSUMER_GROUP"`
 }

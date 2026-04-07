@@ -6,11 +6,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gofiber/fiber/v2"
+	"github.com/stretchr/testify/assert"
+
 	"github.com/employeepro/backend/config"
 	"github.com/employeepro/backend/constants"
 	pkgjwt "github.com/employeepro/backend/pkg/jwt"
-	"github.com/gofiber/fiber/v2"
-	"github.com/stretchr/testify/assert"
 )
 
 func testMiddlewareConfig() config.AppConfig {

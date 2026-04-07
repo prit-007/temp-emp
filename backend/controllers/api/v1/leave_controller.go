@@ -5,13 +5,14 @@ import (
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/events"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
 )
 
 type LeaveController struct {
@@ -166,7 +167,7 @@ func (ctrl *LeaveController) CancelLeaveRequest(c *fiber.Ctx) error {
 		return utils.JSONError(c, http.StatusBadRequest, err.Error())
 	}
 
-	return utils.JSONSuccess(c, http.StatusOK, map[string]string{"status": "cancelled"})
+	return utils.JSONSuccess(c, http.StatusOK, map[string]string{"status": "canceled"})
 }
 
 func (ctrl *LeaveController) GetPendingForManager(c *fiber.Ctx) error {

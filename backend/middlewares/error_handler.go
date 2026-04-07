@@ -3,10 +3,11 @@ package middlewares
 import (
 	"net/http"
 
-	apperr "github.com/employeepro/backend/pkg/errors"
-	"github.com/employeepro/backend/utils"
 	"github.com/gofiber/fiber/v2"
 	"go.uber.org/zap"
+
+	apperr "github.com/employeepro/backend/pkg/errors"
+	"github.com/employeepro/backend/utils"
 )
 
 func ErrorHandler(logger *zap.Logger) fiber.ErrorHandler {

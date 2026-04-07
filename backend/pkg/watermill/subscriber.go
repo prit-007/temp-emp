@@ -3,8 +3,9 @@ package watermill
 import (
 	"github.com/ThreeDotsLabs/watermill"
 	"github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream"
-	"github.com/employeepro/backend/config"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/employeepro/backend/config"
 )
 
 func InitSubscriber(cfg config.AppConfig) (*redisstream.Subscriber, error) {

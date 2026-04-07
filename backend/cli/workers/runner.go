@@ -5,9 +5,10 @@ import (
 
 	"github.com/ThreeDotsLabs/watermill"
 	"github.com/ThreeDotsLabs/watermill/message"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/config"
 	wm "github.com/employeepro/backend/pkg/watermill"
-	"go.uber.org/zap"
 )
 
 type Worker interface {

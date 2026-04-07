@@ -4,15 +4,16 @@ import (
 	"net/http"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/events"
 	"github.com/employeepro/backend/pkg/structs"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"github.com/redis/go-redis/v9"
-	"go.uber.org/zap"
 )
 
 type AttendanceController struct {

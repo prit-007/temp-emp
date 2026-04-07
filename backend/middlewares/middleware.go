@@ -1,8 +1,9 @@
 package middlewares
 
 import (
-	"github.com/employeepro/backend/config"
 	"go.uber.org/zap"
+
+	"github.com/employeepro/backend/config"
 )
 
 type Middleware struct {

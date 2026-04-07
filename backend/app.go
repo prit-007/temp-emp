@@ -1,10 +1,11 @@
 package main
 
 import (
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/cli"
 	"github.com/employeepro/backend/config"
 	"github.com/employeepro/backend/logger"
-	"go.uber.org/zap"
 )
 
 func main() {

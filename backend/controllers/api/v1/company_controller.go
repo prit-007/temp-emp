@@ -3,17 +3,19 @@ package v1
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+	"gopkg.in/go-playground/validator.v9"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/structs"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 type CompanyController struct {
@@ -54,7 +56,7 @@ func (ctrl *CompanyController) CreateCompany(c *fiber.Ctx) error {
 
 	user, err := ctrl.companyService.GetUserModel().GetById(employeeID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return utils.JSONFail(c, http.StatusNotFound, constants.UserNotExist)
 		}
 		ctrl.logger.Error("error fetching user for company creation", zap.Error(err))

@@ -189,7 +189,7 @@ func TestTaskUpdateStatus(t *testing.T) {
 		if err := c.BodyParser(&req); err != nil {
 			return c.Status(400).JSON(fiber.Map{"error": "invalid request"})
 		}
-		validStatuses := map[string]bool{"pending": true, "in_progress": true, "completed": true, "cancelled": true}
+		validStatuses := map[string]bool{"pending": true, "in_progress": true, "completed": true, "canceled": true}
 		if !validStatuses[req.Status] {
 			return c.Status(400).JSON(fiber.Map{"error": "invalid status"})
 		}

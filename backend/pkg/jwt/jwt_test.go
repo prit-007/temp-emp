@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/employeepro/backend/config"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/employeepro/backend/config"
 )
 
 func testConfig() config.AppConfig {

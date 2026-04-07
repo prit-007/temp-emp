@@ -15,7 +15,7 @@ const ParamCompanyId = "companyId"
 // Error messages
 const Unauthenticated = "unauthenticated"
 const ErrUnauthenticated = "error while checking user identity"
-const InvalidCredentials = "invalid credentials"
+const InvalidCredentials = "invalid credentials" //nolint:gosec // G101: false positive - this is an error message string, not a credential
 const ErrLoginUser = "error while login user"
 const ErrInsertUser = "error while inserting user"
 const ErrGetUser = "error while getting user"

@@ -4,10 +4,11 @@ import (
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/rs/xid"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/utils"
-	"github.com/rs/xid"
 )
 
 type TestFixtures struct {
@@ -66,15 +67,16 @@ func CreateTestFixtures(db *goqu.Database) (*TestFixtures, error) {
 		Status:       "active",
 	}
 
-	for _, user := range []models.User{fixtures.Owner, fixtures.Admin, fixtures.Manager, fixtures.Employee} {
+	users := []models.User{fixtures.Owner, fixtures.Admin, fixtures.Manager, fixtures.Employee}
+	for i := range users {
 		_, err := db.Insert(models.UserTable).Rows(goqu.Record{
-			"id":            user.ID,
-			"name":          user.Name,
-			"email":         user.Email,
-			"password_hash": user.PasswordHash,
-			"role":          user.Role,
-			"joining_date":  user.JoiningDate,
-			"status":        user.Status,
+			"id":            users[i].ID,
+			"name":          users[i].Name,
+			"email":         users[i].Email,
+			"password_hash": users[i].PasswordHash,
+			"role":          users[i].Role,
+			"joining_date":  users[i].JoiningDate,
+			"status":        users[i].Status,
 		}).Executor().Exec()
 		if err != nil {
 			return nil, err
@@ -104,7 +106,7 @@ func CreateTestFixtures(db *goqu.Database) (*TestFixtures, error) {
 	}
 	fixtures.CompanyID = fixtures.Company.ID
 
-	for _, member := range []struct {
+	members := []struct {
 		user models.User
 		role string
 	}{
@@ -112,12 +114,13 @@ func CreateTestFixtures(db *goqu.Database) (*TestFixtures, error) {
 		{fixtures.Admin, constants.RoleAdmin},
 		{fixtures.Manager, constants.RoleManager},
 		{fixtures.Employee, constants.RoleEmployee},
-	} {
+	}
+	for i := range members {
 		_, err := db.Insert(models.CompanyMemberTable).Rows(goqu.Record{
 			"id":          xid.New().String(),
 			"company_id":  fixtures.CompanyID,
-			"employee_id": member.user.ID,
-			"role":        member.role,
+			"employee_id": members[i].user.ID,
+			"role":        members[i].role,
 			"status":      "active",
 		}).Executor().Exec()
 		if err != nil {

@@ -5,13 +5,14 @@ import (
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+	"gopkg.in/go-playground/validator.v9"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 type CalendarController struct {
@@ -95,8 +96,8 @@ func (ctrl *CalendarController) CreateEvent(c *fiber.Ctx) error {
 	}
 
 	if req.EndDate != "" {
-		endDate, err := time.Parse("2006-01-02", req.EndDate)
-		if err != nil {
+		endDate, parseErr := time.Parse("2006-01-02", req.EndDate)
+		if parseErr != nil {
 			return utils.JSONFail(c, http.StatusBadRequest, "invalid end_date format")
 		}
 		event.EndDate = &endDate

@@ -5,9 +5,10 @@ import (
 	"testing"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/stretchr/testify/assert"
+
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/testutil"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestGeofenceService_DistanceMeters(t *testing.T) {

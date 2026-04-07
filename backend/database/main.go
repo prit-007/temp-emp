@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"strconv"
@@ -8,9 +9,10 @@ import (
 	"github.com/doug-martin/goqu/v9"
 	_ "github.com/doug-martin/goqu/v9/dialect/postgres"
 	_ "github.com/doug-martin/goqu/v9/dialect/sqlite3"
-	"github.com/employeepro/backend/config"
 	_ "github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
+
+	"github.com/employeepro/backend/config"
 )
 
 var db *sql.DB
@@ -54,7 +56,7 @@ func sqliteDBConnection(cfg config.DBConfig) (*goqu.Database, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := sqliteDB.Exec("PRAGMA foreign_keys = ON"); err != nil {
+	if _, err := sqliteDB.ExecContext(context.Background(), "PRAGMA foreign_keys = ON"); err != nil {
 		_ = sqliteDB.Close()
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"time"
 
 	"github.com/employeepro/backend/models"
@@ -26,7 +27,7 @@ func NewPasswordResetService(resetModel *models.PasswordResetModel, userModel *m
 func (svc *PasswordResetService) RequestReset(email string) (string, error) {
 	user, err := svc.userModel.GetByEmail(email)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return "", nil
 		}
 		return "", apperr.InternalWrap(err, "error fetching user")
@@ -56,7 +57,7 @@ func (svc *PasswordResetService) RequestReset(email string) (string, error) {
 func (svc *PasswordResetService) ResetPassword(token, newPassword string) error {
 	reset, err := svc.resetModel.GetByToken(token)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return apperr.BadRequest("invalid or expired reset token")
 		}
 		return apperr.InternalWrap(err, "error fetching reset token")

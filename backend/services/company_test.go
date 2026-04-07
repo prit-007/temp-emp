@@ -4,11 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/testutil"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCompanyService_CreateCompany(t *testing.T) {

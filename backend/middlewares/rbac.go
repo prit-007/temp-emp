@@ -3,11 +3,12 @@ package middlewares
 import (
 	"net/http"
 
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/pkg/jwt"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
 )
 
 func (m *Middleware) RequireRole(roles ...string) fiber.Handler {

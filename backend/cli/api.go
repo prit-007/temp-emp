@@ -7,6 +7,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gofiber/fiber/v2"
+	"github.com/redis/go-redis/v9"
+	"github.com/spf13/cobra"
 	"go.uber.org/zap"
 
 	"github.com/employeepro/backend/config"
@@ -14,9 +17,6 @@ import (
 	"github.com/employeepro/backend/pkg/events"
 	"github.com/employeepro/backend/pkg/watermill"
 	"github.com/employeepro/backend/routes"
-	"github.com/gofiber/fiber/v2"
-	"github.com/redis/go-redis/v9"
-	"github.com/spf13/cobra"
 )
 
 func GetAPICommandDef(cfg config.AppConfig, logger *zap.Logger) cobra.Command {

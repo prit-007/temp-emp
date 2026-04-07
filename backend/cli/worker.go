@@ -6,10 +6,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/employeepro/backend/cli/workers"
-	"github.com/employeepro/backend/config"
 	"github.com/spf13/cobra"
 	"go.uber.org/zap"
+
+	"github.com/employeepro/backend/cli/workers"
+	"github.com/employeepro/backend/config"
 )
 
 func GetWorkerCommandDef(cfg config.AppConfig, logger *zap.Logger) cobra.Command {

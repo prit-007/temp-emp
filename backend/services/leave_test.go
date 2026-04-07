@@ -44,17 +44,17 @@ func TestLeaveServiceBalanceCheck(t *testing.T) {
 }
 
 func TestLeaveServiceStatusFlow(t *testing.T) {
-	// Valid transitions: pending -> approved, pending -> rejected, pending -> cancelled
+	// Valid transitions: pending -> approved, pending -> rejected, pending -> canceled
 	validTransitions := map[string][]string{
-		"pending":   {"approved", "rejected", "cancelled"},
-		"approved":  {},
-		"rejected":  {},
-		"cancelled": {},
+		"pending":  {"approved", "rejected", "canceled"},
+		"approved": {},
+		"rejected": {},
+		"canceled": {},
 	}
 
 	assert.Contains(t, validTransitions["pending"], "approved")
 	assert.Contains(t, validTransitions["pending"], "rejected")
-	assert.Contains(t, validTransitions["pending"], "cancelled")
+	assert.Contains(t, validTransitions["pending"], "canceled")
 	assert.Empty(t, validTransitions["approved"])
 }
 

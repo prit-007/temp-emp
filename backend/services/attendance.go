@@ -3,15 +3,17 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/events"
-	"github.com/google/uuid"
-	"github.com/redis/go-redis/v9"
 )
 
 type AttendanceService struct {
@@ -101,7 +103,7 @@ func (svc *AttendanceService) GetDailySummary(ctx context.Context, employeeID st
 func (svc *AttendanceService) CalculateTotalHours(ctx context.Context, employeeID string, date time.Time, companyID string) (float64, error) {
 	summary, err := svc.attendanceModel.GetSummaryByDate(employeeID, date.Format("2006-01-02"), companyID)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return 0, nil
 		}
 		return 0, err

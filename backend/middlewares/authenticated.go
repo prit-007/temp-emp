@@ -4,12 +4,13 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/employeepro/backend/constants"
-	"github.com/employeepro/backend/pkg/jwt"
-	"github.com/employeepro/backend/utils"
 	"github.com/gofiber/fiber/v2"
 	j "github.com/lestrrat-go/jwx/v2/jwt"
 	"go.uber.org/zap"
+
+	"github.com/employeepro/backend/constants"
+	"github.com/employeepro/backend/pkg/jwt"
+	"github.com/employeepro/backend/utils"
 )
 
 func (m *Middleware) Authenticated(c *fiber.Ctx) error {

@@ -178,7 +178,7 @@ func (model *LeaveModel) RejectLeaveRequest(requestID, approverID string) error 
 
 func (model *LeaveModel) CancelLeaveRequest(requestID, employeeID string) error {
 	_, err := model.db.Update(LeaveRequestsTable).Set(goqu.Record{
-		"status": "cancelled",
+		"status": "canceled",
 	}).Where(goqu.Ex{
 		"id":          requestID,
 		"employee_id": employeeID,

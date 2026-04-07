@@ -3,10 +3,15 @@ package v1
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+	"gopkg.in/go-playground/validator.v9"
+
 	"github.com/employeepro/backend/config"
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
@@ -14,9 +19,6 @@ import (
 	"github.com/employeepro/backend/pkg/structs"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
-	"gopkg.in/go-playground/validator.v9"
 )
 
 type AuthController struct {
@@ -63,7 +65,7 @@ func (ctrl *AuthController) DoAuth(c *fiber.Ctx) error {
 
 	user, err := ctrl.userService.Authenticate(reqLogin.Email, reqLogin.Password)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return utils.JSONFail(c, http.StatusUnauthorized, constants.InvalidCredentials)
 		}
 		ctrl.logger.Error("error while authenticate", zap.Error(err), zap.Any("email", reqLogin.Email))
@@ -74,9 +76,9 @@ func (ctrl *AuthController) DoAuth(c *fiber.Ctx) error {
 	role := user.Role
 
 	if companyID != "" {
-		member, err := ctrl.companyService.VerifyMembership(companyID, user.ID)
-		if err != nil {
-			ctrl.logger.Error("error verifying company membership", zap.Error(err),
+		member, verifyErr := ctrl.companyService.VerifyMembership(companyID, user.ID)
+		if verifyErr != nil {
+			ctrl.logger.Error("error verifying company membership", zap.Error(verifyErr),
 				zap.String("user_id", user.ID), zap.String("company_id", companyID))
 			return utils.JSONFail(c, http.StatusForbidden, constants.NotCompanyMember)
 		}

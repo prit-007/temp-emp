@@ -124,11 +124,11 @@ func (svc *GeofenceService) GetNearestBranch(ctx context.Context, lat, lon float
 	var nearestBranch models.Branch
 	minDistance := math.MaxFloat64
 
-	for _, branch := range branches {
-		distance := svc.DistanceMeters(lat, lon, branch.Latitude, branch.Longitude)
+	for i := range branches {
+		distance := svc.DistanceMeters(lat, lon, branches[i].Latitude, branches[i].Longitude)
 		if distance < minDistance {
 			minDistance = distance
-			nearestBranch = branch
+			nearestBranch = branches[i]
 		}
 	}
 
@@ -147,8 +147,8 @@ func (svc *GeofenceService) CanWorkFromHome(ctx context.Context, employeeID, com
 		return false
 	}
 
-	for _, leave := range leaves {
-		lt, _ := svc.leaveModel.GetLeaveTypeByID(leave.LeaveTypeID, companyID)
+	for i := range leaves {
+		lt, _ := svc.leaveModel.GetLeaveTypeByID(leaves[i].LeaveTypeID, companyID)
 		if isWFHLeaveType(lt.Name) {
 			return true
 		}

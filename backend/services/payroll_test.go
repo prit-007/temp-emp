@@ -45,10 +45,10 @@ func TestPayrollStatusFlow(t *testing.T) {
 // TestPayrollAmountCalculation defines payroll math
 func TestPayrollAmountCalculation(t *testing.T) {
 	baseSalary := 50000.00
-	da := baseSalary * 0.05   // 5%
-	hra := baseSalary * 0.15  // 15%
-	pf := baseSalary * 0.12   // 12%
-	tax := baseSalary * 0.05  // 5%
+	da := baseSalary * 0.05  // 5%
+	hra := baseSalary * 0.15 // 15%
+	pf := baseSalary * 0.12  // 12%
+	tax := baseSalary * 0.05 // 5%
 
 	totalEarnings := baseSalary + da + hra
 	totalDeductions := pf + tax

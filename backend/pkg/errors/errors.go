@@ -26,7 +26,7 @@ const (
 	ErrAlreadyMember     ErrorCode = "ALREADY_COMPANY_MEMBER"
 
 	ErrUserNotFound       ErrorCode = "USER_NOT_FOUND"
-	ErrInvalidCredentials ErrorCode = "INVALID_CREDENTIALS"
+	ErrInvalidCredentials ErrorCode = "INVALID_CREDENTIALS" //nolint:gosec // G101: false positive - this is an error code, not a credential
 	ErrDuplicateEmail     ErrorCode = "DUPLICATE_EMAIL"
 
 	ErrRecordNotFound ErrorCode = "RECORD_NOT_FOUND"

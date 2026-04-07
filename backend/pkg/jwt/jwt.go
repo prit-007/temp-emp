@@ -3,9 +3,10 @@ package jwt
 import (
 	"time"
 
-	"github.com/employeepro/backend/config"
 	"github.com/lestrrat-go/jwx/v2/jwa"
 	"github.com/lestrrat-go/jwx/v2/jwt"
+
+	"github.com/employeepro/backend/config"
 )
 
 func CreateToken(cfg config.AppConfig, subject, companyID, role string, expiration time.Time) (string, error) {

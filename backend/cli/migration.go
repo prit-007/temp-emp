@@ -7,10 +7,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/employeepro/backend/config"
 	_ "github.com/lib/pq"
 	migrate "github.com/rubenv/sql-migrate"
 	"github.com/spf13/cobra"
+
+	"github.com/employeepro/backend/config"
 )
 
 type migrationRecord struct {
@@ -60,8 +61,8 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 
 			var n int
 			if len(args) > 0 {
-				steps, err := strconv.Atoi(args[0])
-				if err != nil || steps < 1 {
+				steps, parseErr := strconv.Atoi(args[0])
+				if parseErr != nil || steps < 1 {
 					return fmt.Errorf("invalid step count: %s (must be positive integer)", args[0])
 				}
 				n, err = migrate.ExecMax(db, "postgres", migrations, migrate.Up, steps)
@@ -197,7 +198,7 @@ func GetMigrationCommandDef(cfg config.AppConfig) cobra.Command {
 			}
 
 			// Re-apply 1
-			n, err = migrate.ExecMax(db, "postgres", migrations, migrate.Up, 1)
+			_, err = migrate.ExecMax(db, "postgres", migrations, migrate.Up, 1)
 			if err != nil {
 				return fmt.Errorf("failed to re-apply migration: %w", err)
 			}

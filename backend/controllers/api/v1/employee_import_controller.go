@@ -5,12 +5,13 @@ import (
 	"strings"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/services"
 	"github.com/employeepro/backend/utils"
-	"github.com/gofiber/fiber/v2"
-	"go.uber.org/zap"
 )
 
 type EmployeeImportController struct {
@@ -148,8 +149,8 @@ func (ctrl *EmployeeImportController) ExecuteImport(c *fiber.Ctx) error {
 
 func countByStatus(records []models.EmployeeImportRecord, status string) int {
 	count := 0
-	for _, r := range records {
-		if r.Status == status {
+	for i := range records {
+		if records[i].Status == status {
 			count++
 		}
 	}

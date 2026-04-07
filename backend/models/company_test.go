@@ -4,11 +4,12 @@ import (
 	"database/sql"
 	"testing"
 
-	"github.com/employeepro/backend/models"
-	"github.com/employeepro/backend/testutil"
 	"github.com/rs/xid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/employeepro/backend/models"
+	"github.com/employeepro/backend/testutil"
 )
 
 func TestCompanyModel_CreateCompany(t *testing.T) {

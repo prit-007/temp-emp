@@ -5,12 +5,13 @@ import (
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
-	"github.com/employeepro/backend/constants"
-	"github.com/employeepro/backend/models"
-	"github.com/employeepro/backend/utils"
 	"github.com/gofiber/fiber/v2"
 	"go.uber.org/zap"
 	"gopkg.in/go-playground/validator.v9"
+
+	"github.com/employeepro/backend/constants"
+	"github.com/employeepro/backend/models"
+	"github.com/employeepro/backend/utils"
 )
 
 type ProjectController struct {

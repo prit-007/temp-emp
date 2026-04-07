@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/employeepro/backend/models"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/employeepro/backend/models"
 )
 
 // TestWebSocketManager_Register tests adding clients to the pool

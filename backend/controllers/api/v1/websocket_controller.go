@@ -1,13 +1,15 @@
 package v1
 
 import (
+	"context"
 	"sync"
+
+	"github.com/gofiber/websocket/v2"
+	"go.uber.org/zap"
 
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/services"
-	"github.com/gofiber/websocket/v2"
-	"go.uber.org/zap"
 )
 
 type WebSocketController struct {
@@ -138,7 +140,7 @@ func (ctrl *WebSocketController) handleLocationUpdate(userID, companyID string, 
 		Longitude:  longitude,
 	}
 
-	recordedPing, err := ctrl.locationService.RecordLocation(nil, ping, companyID)
+	recordedPing, err := ctrl.locationService.RecordLocation(context.TODO(), ping, companyID)
 	if err != nil {
 		ctrl.logger.Error("Failed to record location", zap.Error(err))
 		return

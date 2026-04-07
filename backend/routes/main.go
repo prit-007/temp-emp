@@ -2,6 +2,11 @@ package routes
 
 import (
 	"github.com/doug-martin/goqu/v9"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/websocket/v2"
+	"github.com/redis/go-redis/v9"
+	"go.uber.org/zap"
+
 	"github.com/employeepro/backend/config"
 	controller "github.com/employeepro/backend/controllers/api/v1"
 	"github.com/employeepro/backend/middlewares"
@@ -9,10 +14,6 @@ import (
 	"github.com/employeepro/backend/pkg/events"
 	"github.com/employeepro/backend/pkg/watermill"
 	"github.com/employeepro/backend/services"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/websocket/v2"
-	"github.com/redis/go-redis/v9"
-	"go.uber.org/zap"
 )
 
 func Setup(app *fiber.App, goqu *goqu.Database, logger *zap.Logger, config config.AppConfig, events *events.Events, pub *watermill.WatermillPublisher) error {
@@ -92,7 +93,7 @@ func Setup(app *fiber.App, goqu *goqu.Database, logger *zap.Logger, config confi
 		return err
 	}
 
-	err = healthCheckController(app, goqu, logger)
+	err = healthCheckController(app)
 	if err != nil {
 		return err
 	}
@@ -240,7 +241,7 @@ func setupLocationController(v1 fiber.Router, goqu *goqu.Database, logger *zap.L
 	return nil
 }
 
-func healthCheckController(app *fiber.App, goqu *goqu.Database, logger *zap.Logger) error {
+func healthCheckController(app *fiber.App) error {
 	healthz := app.Group("/healthz")
 	healthz.Get("/", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{"status": "ok"})

@@ -247,7 +247,7 @@ func TestLeaveCancelEndpoint(t *testing.T) {
 			return c.Status(400).JSON(fiber.Map{"error": "request_id required"})
 		}
 		return c.Status(200).JSON(fiber.Map{
-			"status":     "cancelled",
+			"status":     "canceled",
 			"request_id": req.RequestID,
 		})
 	})
@@ -263,7 +263,7 @@ func TestLeaveCancelEndpoint(t *testing.T) {
 
 	var result map[string]interface{}
 	json.NewDecoder(resp.Body).Decode(&result)
-	assert.Equal(t, "cancelled", result["status"])
+	assert.Equal(t, "canceled", result["status"])
 }
 
 func TestLeaveTypeCRUD(t *testing.T) {

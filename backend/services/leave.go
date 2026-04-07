@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
+	"github.com/rs/xid"
+
 	"github.com/employeepro/backend/constants"
 	"github.com/employeepro/backend/models"
 	"github.com/employeepro/backend/pkg/events"
-	"github.com/rs/xid"
 )
 
 type LeaveService struct {
@@ -166,7 +167,7 @@ func (svc *LeaveService) CancelLeaveRequest(ctx context.Context, requestID, empl
 	}
 
 	if request.Status != "pending" {
-		return fmt.Errorf("only pending leave requests can be cancelled, current status: %s", request.Status)
+		return fmt.Errorf("only pending leave requests can be canceled, current status: %s", request.Status)
 	}
 
 	err = svc.leaveModel.CancelLeaveRequest(requestID, employeeID)
