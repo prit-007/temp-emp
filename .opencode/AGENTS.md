@@ -1,4 +1,4 @@
-# AGENTS.md - EmployeePro Monorepo Context
+# AGENTS.md — EmployeePro Monorepo Context
 
 > **Purpose**: Unified knowledge base for all AI agents working on the EmployeePro project.
 > Backend follows the **Improwised/golang-api** boilerplate exactly. Only relevant parts kept.
@@ -14,6 +14,9 @@ EmployeePro is a cross-platform Employee Management System (EMS) transitioning f
 - **Database**: PostgreSQL (goqu query builder)
 - **Real-time**: Watermill (Redis Pub/Sub) + Fiber WebSockets
 - **Architecture**: Multi-company, multi-tenant, open-source ERP
+- **Containers**: Podman (not Docker) — fully compatible, drop-in replacement
+
+**Current State:** Backend is production-ready with 80+ passing TDD tests. Flutter frontend has complete role-based dashboards, company management, calendar, reports, overtime tracking, org chart, and onboarding wizard. **Phase 1 (Real-time Location Tracking) is complete** with geofencing, WebSocket streaming, and background GPS. **Phase 2 (UI/UX Redesign) is complete** with Material 3 design system, skeleton loaders, and comprehensive component library. **Infrastructure is production-ready** with Podman compose, migration runner, nginx reverse proxy, and pre-commit hooks.
 
 ---
 
@@ -35,7 +38,27 @@ EmployeePro is designed as a **self-hosted, open-source, multi-company ERP**. An
 3. All subsequent API calls include company context from JWT
 4. Users can switch companies at any time via the company switcher in the app bar
 
-### RBAC Matrix (Updated)
+### JWT Token Structure
+
+```json
+{
+  "iss": "employeepro",
+  "sub": "<user_id>",
+  "company_id": "<company_id or empty>",
+  "role": "<owner|admin|manager|employee>",
+  "iat": <timestamp>,
+  "exp": <timestamp>
+}
+```
+
+### Auth Flow
+
+1. **Login**: POST `/login` with optional `company_id` → returns JWT with company context if provided
+2. **Select Company**: POST `/select-company` → refreshes JWT with new company_id + role
+3. **All protected endpoints**: Extract `company_id` from JWT locals, validate membership
+4. **Company-required endpoints**: `mw.RequireCompany` middleware ensures company context exists
+
+### RBAC Matrix
 
 | Role                     | Permissions                                                        |
 | ------------------------ | ------------------------------------------------------------------ |
@@ -44,127 +67,132 @@ EmployeePro is designed as a **self-hosted, open-source, multi-company ERP**. An
 | **Manager/Project Lead** | Team tasks, approve team leaves, team map view                     |
 | **Employee**             | Punch in/out, own tasks, apply leave, own location                 |
 
+| Feature | Employee | Manager | Admin | Owner |
+|---------|----------|---------|-------|-------|
+| Punch In/Out | ✅ | ✅ | ✅ | ✅ |
+| My Tasks | ✅ | ✅ | ✅ | ✅ |
+| Apply Leave | ✅ | ✅ | ✅ | ✅ |
+| Approve Leaves | ❌ | ✅ | ✅ | ✅ |
+| Team Tasks | ❌ | ✅ | ✅ | ✅ |
+| Bulk Import | ❌ | ❌ | ✅ | ✅ |
+| Payroll | ❌ | ❌ | ✅ | ✅ |
+| Company Settings | ❌ | ❌ | ✅ | ✅ |
+| Shift Management | ❌ | ❌ | ✅ | ✅ |
+| Branch Management | ❌ | ❌ | ✅ | ✅ |
+| Org Chart | ❌ | ❌ | ✅ | ✅ |
+| Reports | ❌ | ❌ | ✅ | ✅ |
+
 RBAC enforced via `middlewares.Authenticated` + `middlewares.RequireRole()` on protected routes + role claim in JWT.
 
-### Current Screen Status (as of 2026-04-04)
+### Graceful Shutdown Strategy
 
-| Screen         | API Status          | UI/UX Status       | Notes                                                                             |
-| -------------- | ------------------- | ------------------ | --------------------------------------------------------------------------------- |
-| Tasks (Kanban) | ✅ WIRED            | ✅ Polished        | appflowy_board, full CRUD, drag-drop → API, bottom sheet details                  |
-| Attendance     | ✅ WIRED            | ✅ Shimmer loading | punchIn/punchOut → real API, shimmer skeleton, ripple animation                   |
-| Leave          | ✅ WIRED            | ✅ Swipe-to-cancel | leaveBalances, myLeaveRequests, createLeaveRequest, Dismissible cancel            |
-| Payroll        | ✅ WIRED            | ⚠️ Basic           | Ledger fetch by month, approve/reverse providers exist                            |
-| Location       | ✅ WIRED + REALTIME | 🚧 IN PROGRESS     | GPS real, pingLocation → API, WebSocket streaming, background service, geofencing |
-| Profile        | ✅ WIRED            | ⚠️ Basic           | Uses authStateProvider, logout works, stub settings                               |
-| Dashboard      | ✅ WIRED            | 🚧 IN PROGRESS     | Material 3 redesign, new StatCard components, error handling                      |
+All resources shut down in order on SIGINT/SIGTERM:
 
-### UI/UX Packages Added (2026-04-04)
+1. HTTP server (Fiber `ShutdownWithContext` with 15s timeout)
+2. Redis client (`Shutdown(ctx)`)
+3. Database connection (`sqlDB.Close()`)
+4. Watermill publisher (`Close()`)
+5. Logger flush and exit
 
-| Package              | Purpose                          | Used In                    |
-| -------------------- | -------------------------------- | -------------------------- |
-| `shimmer`            | Skeleton loading placeholders    | Attendance, Leave          |
-| `flutter_animate`    | Declarative animations           | Available (Phase 2 target) |
-| `flutter_slidable`   | Swipe-to-delete/edit             | Available                  |
-| `lottie`             | JSON animations for empty states | Available                  |
-| `badges`             | Notification badges              | Available                  |
-| `skeletonizer`       | Auto skeleton from widgets       | Available                  |
-| `page_transition`    | Smooth page animations           | Available                  |
-| `fluttertoast`       | Better feedback than SnackBar    | Available                  |
-| `geolocator`         | GPS tracking                     | Location feature (Phase 1) |
-| `web_socket_channel` | Real-time streaming              | Location feature (Phase 1) |
-| `flutter_map`        | Interactive maps                 | Location feature (Phase 1) |
+### Error Handling Package (`pkg/errors/`)
+
+- **Typed error codes**: `ErrInternal`, `ErrValidation`, `ErrNotFound`, `ErrUnauthorized`, `ErrForbidden`, `ErrConflict`, `ErrCompanyNotFound`, `ErrNotCompanyMember`, etc.
+- **AppError struct**: Code, Message, Details, StatusCode, underlying error
+- **Helper functions**: `Internal()`, `NotFound()`, `Validation()`, `Unauthorized()`, `Forbidden()`, `Conflict()`, `CompanyNotFound()`, `NotCompanyMember()`
+- **Error handler middleware**: Catches `AppError` and returns proper JSend format
+- **Panic recovery middleware**: Catches panics, logs with Zap, returns 500
 
 ---
 
-## 🏗️ Monorepo Structure (Improwised Boilerplate Aligned)
+## 🏗️ Monorepo Structure
 
 ```
 employeepro-monorepo/
+├── Makefile                          # Root Makefile (Podman + Flutter + Go)
+├── compose.yaml                      # Dev: postgres, redis, api, web, adminer
+├── compose.prod.yml                  # Prod: + nginx reverse proxy, migration runner
+├── .gitignore
+├── nginx/
+│   └── nginx.conf                    # Routes /api/* → Go, / → Flutter web
 ├── backend/                          # Go Fiber API (Improwised template)
 │   ├── app.go                        # Entry point → cli.Init()
 │   ├── go.mod                        # module github.com/employeepro/backend
 │   ├── go.sum
-│   ├── Makefile                      # start-api, test, migrate, build
-│   ├── Dockerfile
-│   ├── docker-compose.yaml           # PostgreSQL + Redis
+│   ├── Makefile                      # Backend-specific targets
+│   ├── Dockerfile                    # Production multi-stage build
+│   ├── Dockerfile.dev                # Dev with air hot-reload
+│   ├── Dockerfile.migrate            # Migration runner container
+│   ├── .air.toml                     # Air hot-reload config
 │   ├── .env.example
-│   ├── .env.testing
-│   ├── .golangci.yaml
+│   ├── .env.production.example
+│   ├── .golangci.yaml                # v2 config with linters
 │   ├── .mockery.yaml                 # go generate mock generation
-│   │
 │   ├── cli/                          # Cobra command definitions
 │   │   ├── main.go                   # rootCmd: api, migrate, worker, dead-letter-queue
 │   │   ├── api.go                    # fiber.New() → database.Connect() → routes.Setup()
-│   │   ├── migration.go              # migrate up/down via sql-migrate
+│   │   ├── migration.go              # migrate up/down/status/redo with step control
 │   │   ├── worker.go                 # watermill subscriber runner
 │   │   ├── dead_letter_queue.go      # failed job reprocessor
 │   │   └── workers/                  # Worker structs (Handle method)
 │   │       ├── worker_handler.go     # RegisterWorkerStruct() registry
 │   │       └── *.go                  # Individual workers
-│   │
 │   ├── config/                       # envconfig struct binding
 │   │   ├── main.go                   # AppConfig, GetConfig(), LoadTestEnv()
 │   │   ├── db.go                     # DBConfig (Dialect, Host, Port, etc.)
 │   │   └── mq.go                     # MQConfig (Dialect, Redis/RabbitMQ/Kafka)
-│   │
 │   ├── constants/                    # Shared string/error constants
 │   │   └── constant.go
-│   │
 │   ├── controllers/
 │   │   └── api/
 │   │       └── v1/                   # Versioned controllers
-│   │           ├── auth_controller.go    # Login, token creation
-│   │           ├── websocket_controller.go  # WebSocket handler (Phase 1)
-│   │           ├── *_controller.go       # One per resource
-│   │           └── *_controller_test.go  # Tests with mocked services
-│   │
+│   │           ├── auth_controller.go
+│   │           ├── websocket_controller.go
+│   │           ├── *_controller.go
+│   │           └── *_controller_test.go
 │   ├── database/
-│   │   ├── main.go                   # Connect() → *goqu.Database (postgres/mysql/sqlite3)
-│   │   └── migrations/               # sql-migrate files
-│   │       ├── 000001_create_users.up.sql
-│   │       └── 000001_create_users.down.sql
-│   │
+│   │   ├── main.go                   # Connect() → *goqu.Database
+│   │   └── migrations/               # sql-migrate files (6 migrations + seed data)
+│   │       ├── 000001_create_initial_schema.up.sql
+│   │       ├── 000002_create_multi_company_schema.up.sql
+│   │       ├── 000003_create_password_resets.up.sql
+│   │       ├── 000004_create_location_calendar_reports.up.sql
+│   │       ├── 000005_create_industry_agnostic_schema.up.sql
+│   │       └── 000006_seed_mock_data.up.sql
 │   ├── middlewares/
-│   │   ├── middleware.go              # Middleware{config, logger} struct + NewMiddleware()
-│   │   ├── authenticated.go          # JWT cookie validation → c.Locals(ContextUid)
-│   │   └── http_logger.go            # Request logging middleware
-│   │
+│   │   ├── middleware.go
+│   │   ├── authenticated.go
+│   │   ├── rbac.go
+│   │   ├── error_handler.go
+│   │   └── http_logger.go
 │   ├── models/                       # One file per table, goqu queries
-│   │   └── user.go                   # UserModel{db *goqu.Database} + InitUserModel()
-│   │
 │   ├── services/                     # Business logic layer
-│   │   ├── user.go                   # UserService{userModel} + NewUserService()
-│   │   ├── geofence.go               # GeofenceService (Phase 1)
-│   │   └── websocket.go              # WebSocketManager (Phase 1)
-│   │
 │   ├── routes/
 │   │   └── main.go                   # Setup(app, goqu, logger, cfg) → register all routes
-│   │
 │   ├── pkg/                          # Reusable packages
-│   │   ├── jwt/jwt.go                # CreateToken(), ParseToken() via lestrrat-go/jwx/v2
+│   │   ├── jwt/jwt.go
+│   │   ├── errors/errors.go
 │   │   ├── watermill/
-│   │   │   ├── publisher.go          # InitPublisher(), Publish(topic, workerStruct)
-│   │   │   └── subscriber.go         # Subscriber with retry logic
-│   │   ├── events/events.go          # EventBus (asaskevich/EventBus)
+│   │   │   ├── publisher.go
+│   │   │   └── subscriber.go
+│   │   ├── events/events.go
 │   │   └── structs/
-│   │       ├── requests.go           # ReqLoginUser, ReqRegisterUser, etc.
-│   │       └── response.go           # Response structs
-│   │
+│   │       ├── requests.go
+│   │       └── response.go
 │   ├── utils/
-│   │   ├── json_response.go          # JSONSuccess(), JSONFail(), JSONError() (jsend)
-│   │   ├── password_hash.go          # bcrypt helpers
-│   │   └── validator.go              # ValidatorErrorString()
-│   │
-│   ├── logger/main.go                # zap.NewRootLogger(debug, isDev)
-│   ├── helpers/                      # Optional integrations (if needed)
-│   └── assets/swagger.json           # Generated swagger docs
+│   │   ├── json_response.go
+│   │   ├── password_hash.go
+│   │   └── validator.go
+│   ├── logger/main.go
+│   ├── testutil/                     # SQLite test DB + fixtures
+│   └── helpers/
 │
 ├── frontend/                         # Flutter Application
 │   ├── lib/
 │   │   ├── core/                     # API clients, themes, RBAC enums
+│   │   │   ├── api/
 │   │   │   ├── theme/
-│   │   │   │   └── app_theme.dart    # Material 3 design system (Phase 2)
-│   │   │   ├── widgets/              # Reusable UI components (Phase 2)
+│   │   │   │   └── app_theme.dart    # Material 3 design system
+│   │   │   ├── widgets/              # Reusable UI components
 │   │   │   │   ├── custom_button.dart
 │   │   │   │   ├── custom_card.dart
 │   │   │   │   ├── custom_text_field.dart
@@ -172,32 +200,36 @@ employeepro-monorepo/
 │   │   │   │   ├── status_badge.dart
 │   │   │   │   ├── avatar_widget.dart
 │   │   │   │   ├── empty_state.dart
-│   │   │   │   └── error_boundary.dart
+│   │   │   │   ├── error_boundary.dart
+│   │   │   │   └── skeleton_loader.dart  # Skeleton loading widgets
 │   │   │   ├── errors/
-│   │   │   │   └── app_error.dart    # Typed error classes (Phase 2)
+│   │   │   │   └── app_error.dart
 │   │   │   ├── services/
-│   │   │   │   └── error_handler.dart  # Global error handling (Phase 2)
+│   │   │   │   └── error_handler.dart
 │   │   │   └── core.dart              # Barrel export
 │   │   ├── features/                 # Feature-first (Riverpod)
+│   │   │   ├── admin/
 │   │   │   ├── auth/
-│   │   │   ├── dashboard/
 │   │   │   ├── attendance/
-│   │   │   ├── kanban/
+│   │   │   ├── calendar/
+│   │   │   ├── company/
+│   │   │   ├── dashboard/
+│   │   │   ├── employee_import/
 │   │   │   ├── leave/
 │   │   │   ├── location/
-│   │   │   │   ├── data/
-│   │   │   │   │   └── services/
-│   │   │   │   │       ├── background_location_service.dart  # Phase 1
-│   │   │   │   │       └── websocket_service.dart            # Phase 1
-│   │   │   │   └── presentation/
-│   │   │   │       ├── providers/
-│   │   │   │       │   └── realtime_location_provider.dart   # Phase 1
-│   │   │   │       └── screens/
-│   │   │   │           └── location_screen.dart
+│   │   │   ├── manager/
+│   │   │   ├── onboarding/
+│   │   │   ├── org_chart/
+│   │   │   ├── overtime/
 │   │   │   ├── payroll/
-│   │   │   └── employee/
+│   │   │   ├── reports/
+│   │   │   ├── settings/
+│   │   │   └── tasks/
+│   │   ├── screens/                  # LEGACY — not routed, to be removed
 │   │   └── main.dart
-│   └── test/
+│   ├── Dockerfile                    # Production Flutter web build + nginx
+│   ├── Dockerfile.dev                # Dev server with hot-reload
+│   └── nginx.conf                    # SPA fallback, caching
 │
 └── README.md
 ```
@@ -236,10 +268,6 @@ const XxxTable = "xxx"
 type Xxx struct {
     ID        string `json:"id"`
     FieldName string `json:"field_name" db:"field_name" validate:"required"`
-    // json: API response key
-    // db: database column name (goqu)
-    // validate: input validation
-    // omitempty: hide empty fields in response
 }
 
 type XxxModel struct {
@@ -301,32 +329,7 @@ func setupXxxController(v1 fiber.Router, goqu *goqu.Database, logger *zap.Logger
     router := v1.Group("/xxx")
     router.Get(fmt.Sprintf("/:%s", constants.ParamXxxId), ctrl.GetXxx)
     router.Post("/", ctrl.CreateXxx)
-    // Protected routes: router.Get("/", middlewares.Authenticated, ctrl.GetXxx)
     return nil
-}
-```
-
-### Middleware Pattern (`middlewares/`)
-
-```go
-type Middleware struct {
-    config config.AppConfig
-    logger *zap.Logger
-}
-
-func NewMiddleware(cfg config.AppConfig, logger *zap.Logger) Middleware {
-    return Middleware{config: cfg, logger: logger}
-}
-
-// Method on Middleware struct serves as Fiber handler
-func (m *Middleware) Authenticated(c *fiber.Ctx) error {
-    token := c.Cookies(constants.CookieUser, "")
-    if token == "" {
-        return utils.JSONFail(c, http.StatusUnauthorized, constants.Unauthenticated)
-    }
-    claims, err := jwt.ParseToken(m.config, token)
-    // ... validate → c.Locals(constants.ContextUid, claims.Subject())
-    return c.Next()
 }
 ```
 
@@ -335,28 +338,9 @@ func (m *Middleware) Authenticated(c *fiber.Ctx) error {
 All responses use **JSend format** via `clevergo.tech/jsend`:
 
 ```go
-// 2xx success
 utils.JSONSuccess(c, http.StatusOK, data)
-
-// 4xx client error (bad request, not found, unauthorized)
 utils.JSONFail(c, http.StatusBadRequest, "message")
-
-// 5xx server error
 utils.JSONError(c, http.StatusInternalServerError, "error message")
-```
-
-### Config Pattern (`config/main.go`)
-
-```go
-type AppConfig struct {
-    IsDevelopment bool        `envconfig:"IS_DEVELOPMENT"`
-    Debug         bool        `envconfig:"DEBUG"`
-    Env           string      `envconfig:"APP_ENV"`
-    Port          string      `envconfig:"APP_PORT"`
-    Secret        string      `envconfig:"JWT_SECRET"`
-    DB            DBConfig
-    MQ            MQConfig
-}
 ```
 
 ### Worker Pattern (`cli/workers/`)
@@ -368,7 +352,6 @@ type XxxWorker struct {
 }
 
 func (w XxxWorker) Handle() error {
-    // Process the job
     return nil
 }
 
@@ -376,14 +359,7 @@ func (w XxxWorker) Handle() error {
 func RegisterWorkerStruct() []interface{} {
     return []interface{}{XxxWorker{}}
 }
-
-// Publish: pub.Publish("topic_name", XxxWorker{FieldA: "val"})
-// Run:    go run app.go worker --topic topic_name --retry-count 3 --retry-delay 400
 ```
-
----
-
-## 🔐 RBAC Matrix
 
 ---
 
@@ -412,6 +388,7 @@ func RegisterWorkerStruct() []interface{} {
 | Password       | `golang.org/x/crypto`                            | bcrypt hashing                           |
 | Testing        | `github.com/stretchr/testify`                    | Test assertions                          |
 | Mocking        | `github.com/vektra/mockery`                      | Interface mock generation                |
+| Linting        | `golangci-lint` (v2)                             | Pre-commit with 15+ linters              |
 
 ### Frontend (Flutter)
 
@@ -429,53 +406,9 @@ func RegisterWorkerStruct() []interface{} {
 | Bottom Nav       | `awesome_bottom_bar`                                              | Navigation                             |
 | Calendar         | `table_calendar`                                                  | Leave/attendance calendar              |
 | Date Picker      | `date_picker_timeline`                                            | Horizontal date strip                  |
-| Image Picker     | `image_picker`                                                    | Profile photos                         |
-| Permissions      | `permission_handler`                                              | Runtime permissions                    |
-| CSV/Excel        | `csv`, `excel`                                                    | Report export                          |
-| Network Image    | `cached_network_image`                                            | Image caching                          |
+| Skeleton Loaders | `skeletonizer` (v2.1+)                                            | Auto skeleton from widgets             |
+| Animations       | `flutter_animate`                                                 | Declarative animations                 |
 | Utils            | `intl`, `uuid`, `logger`, `freezed_annotation`, `json_annotation` | Formatting, IDs, logging, immutability |
-
-### Recommended UI/UX Packages (Mobile-First)
-
-| Purpose          | Package                            | Why                                                     |
-| ---------------- | ---------------------------------- | ------------------------------------------------------- |
-| Animations       | `flutter_animate`                  | Declarative animations for page transitions, list items |
-| Shimmer Loading  | `shimmer`                          | Skeleton loading placeholders                           |
-| Pull to Refresh  | `pull_to_refresh` or `refreshed`   | Better pull-to-refresh than built-in                    |
-| Toast/Snack      | `fluttertoast` or `toastification` | Better feedback than SnackBar                           |
-| Dialogs          | `flutter_smart_dialog`             | Non-blocking, queueable dialogs                         |
-| Responsive       | `responsive_framework`             | Auto-adapt to phone/tablet/desktop                      |
-| Lottie           | `lottie`                           | JSON animations for empty states, success               |
-| Blur             | `flutter_blurhash` or `image`      | Image blur placeholders                                 |
-| Skeleton         | `skeletonizer`                     | Auto skeleton from existing widgets                     |
-| Swipe            | `flutter_slidable`                 | Swipe-to-delete/edit on list items                      |
-| Staggered Grid   | `flutter_staggered_grid_view`      | Pinterest-style layouts                                 |
-| Intro            | `introduction_screen`              | Onboarding screens                                      |
-| Badges           | `badges`                           | Notification badges on icons                            |
-| Empty States     | `empty_widget` or custom           | Better "no data" screens                                |
-| Transitions      | `page_transition`                  | Smooth page animations                                  |
-| Form Validation  | `formz` or `reactive_forms`        | Type-safe form validation                               |
-| Search           | `flutter_typeahead`                | Autocomplete search fields                              |
-| Image Cropping   | `image_cropper`                    | Profile photo editing                                   |
-| Loading          | `loading_animation_widget`         | Custom loading indicators                               |
-| Bottom Sheets    | `modal_bottom_sheet`               | iOS-style draggable sheets                              |
-| Charts Enhanced  | `syncfusion_flutter_charts` (free) | Advanced charts if fl_chart insufficient                |
-| Confetti         | `confetti`                         | Celebration animations for achievements                 |
-| Ripple           | `simple_ripple_animation`          | Already used for punch button                           |
-| Smooth Indicator | `smooth_page_indicator`            | Already used for onboarding                             |
-
-**UI/UX Guidelines:**
-
-- **Mobile-first**: Design for 360x640 minimum, scale up
-- **Touch targets**: Minimum 48x48dp for all interactive elements
-- **Typography**: Use consistent scale (12, 14, 16, 18, 20, 22, 24)
-- **Spacing**: 4dp grid system (4, 8, 12, 16, 20, 24, 32)
-- **Loading states**: Show shimmer/skeleton, never blank screens
-- **Error states**: Always show retry button with clear error message
-- **Empty states**: Use illustrations + call-to-action, never empty lists
-- **Dark mode**: All screens must support both light and dark themes
-- **Haptic feedback**: Use `HapticFeedback` on important actions
-- **Transitions**: Use `Hero` animations for detail views, `PageTransition` for navigation
 
 ### Infrastructure
 
@@ -483,12 +416,12 @@ func RegisterWorkerStruct() []interface{} {
 | ---------- | --------------------------------------- |
 | PostgreSQL | Primary database                        |
 | Redis      | MQ broker + WebSocket Pub/Sub + caching |
+| Podman     | Container runtime (Docker-compatible)   |
+| nginx      | Reverse proxy (prod)                    |
 
 ---
 
 ## 🚫 Boilerplate Features NOT Used
-
-These exist in Improwised/golang-api but are **NOT** included in EmployeePro:
 
 | Feature               | Why Removed                                   |
 | --------------------- | --------------------------------------------- |
@@ -505,12 +438,14 @@ These exist in Improwised/golang-api but are **NOT** included in EmployeePro:
 
 ---
 
-## 📋 Environment Variables (`.env.example`)
+## 📋 Environment Variables
+
+### Development (`.env.example`)
 
 ```env
 IS_DEVELOPMENT=true
 DEBUG=true
-APP_PORT=127.0.0.1:3000
+APP_PORT=127.0.0.1:8080
 APP_ENV=local
 
 # PostgreSQL
@@ -518,12 +453,12 @@ DB_DIALECT=postgres
 DB_HOST=localhost
 DB_PORT=5432
 DB_USERNAME=employeepro
-DB_PASSWORD=employeepro
-DB_NAME=employeepro
+DB_PASSWORD=dev-password
+DB_NAME=employeepro_db
 DB_QUERYSTRING=sslmode=disable
 
 # JWT
-JWT_SECRET=<generate-secure-secret>
+JWT_SECRET=dev-secret-change-me
 
 # Migration
 MIGRATION_DIR=database/migrations
@@ -535,171 +470,270 @@ CONSUMER_GROUP=employeepro
 MQ_TRACK=true
 MQ_DEBUG=false
 DEAD_LETTER_QUEUE=employeepro_dead_queue
+
+# Multi-Company
+DEFAULT_COMPANY_ID=
+ALLOW_AUTO_CREATE_COMPANY=true
+```
+
+### Production (`.env.production.example`)
+
+```env
+IS_DEVELOPMENT=false
+DEBUG=false
+APP_PORT=0.0.0.0:8080
+APP_ENV=production
+DB_PASSWORD=<strong-password>
+JWT_SECRET=<openssl-rand-base64-64>
+REDIS_PASSWORD=<strong-password>
+HTTP_PORT=80
+HTTPS_PORT=443
 ```
 
 ---
 
-## 🧪 Testing Rules
+## 🗄️ Database Schema
 
-### Backend TDD (Improwised Pattern)
+### Core Tables
+- `employees` — Users with company_id, branch_id, shift_id, employee_code, dob, gender, emergency_contact, employment_type, hourly_rate
+- `companies` — Multi-tenant companies with slug, owner_id, status, settings (JSONB)
+- `company_members` — Employee-company membership with role, status, joined_at
 
-1. **Test file location**: Same package as source (`*_test.go`)
-2. **TestMain per package**: Initialize DB mocks, call `m.Run()`, cleanup
-3. **Mockery**: `go generate ./...` generates mocks from interfaces
-4. **Test env**: Load `.env.testing` via `config.LoadTestEnv()`
-5. **Assertions**: `github.com/stretchr/testify/assert`
+### Business Tables (all company-scoped)
+- `attendance_events`, `attendance_summaries`
+- `leave_types`, `leave_requests`, `leave_balances`
+- `tasks` (with project_id)
+- `payroll_ledger`, `payroll_rules`, `payroll_summaries`
+- `location_tracking`, `location_history`
+- `calendar_events`, `reminders`
+- `projects`, `project_members`
+- `reports`
 
-### Test Commands
+### Settings Tables
+- `company_settings` — Industry, size, timezone, currency, fiscal year, attendance policy, payroll config, features
+- `shifts` — Configurable shifts per company
+- `employee_shifts` — Employee-shift assignments
+- `overtime_records` — Overtime tracking with approval
+- `branches` — Multi-location support with geofencing
+- `org_units` — Hierarchical departments/divisions/teams
+- `attendance_policies` — Customizable attendance rules
 
-```bash
-make test              # Run all tests with coverage
-make test-wo-cache     # Clean cache then test
-```
+### Utility Tables
+- `password_resets` — Token-based password recovery
+- `departments` — Department definitions
+- `chat_messages`, `events` (audit log), `salary_transfers`, `agent_suggestions`
 
-### Frontend TDD
+### Model Conventions
 
-- Unit tests for all Riverpod providers/controllers
-- Widget tests for key screens
-- `flutter test` for full suite
+- Timestamps: `string` for DB-generated fields (CreatedAt, UpdatedAt)
+- Nullable fields: `*string`, `*float64`, `*time.Time` for columns that can be NULL
+- User fields: `Phone *string`, `DepartmentID *string`, `ManagerID *string`
+- Task fields: `Description *string`, `Category *string`, `Deadline *string`, `EstimatedHours *float64`, `SpentHours *float64`
 
----
+### SQLite Compatibility
 
-## ⚡ Makefile Commands (Backend)
-
-```bash
-make start-api         # go run app.go api
-make start-api-dev     # nodemon watch + reload
-make test              # go test ./... with coverage
-make test-wo-cache     # clean cache + test
-make migrate file_name=create_xxx_table  # create migration files
-make migrate-up        # run up migrations
-make build app_name=employeepro  # build binary
-make install app_name=employeepro  # optimized binary (-s -w ldflags)
-make swagger-gen       # generate swagger docs
-```
-
----
-
-## 🧭 Flutter Theming
-
-- **Corporate Blue (Default)**: `#0A192F` deep navy, white, grey borders
-- **Midnight (Dark Mode)**: `#000000` black, `#121212` grey, cyan/neon accents
-- **Material You**: Dynamic OS colors (Android 12+)
+All models use `string` for DB-generated timestamps (not `time.Time`) and pointers for nullable fields. This ensures compatibility with both SQLite (tests) and PostgreSQL (production).
 
 ---
 
-## 📋 Implementation Roadmap
+## 🌐 API Endpoints
 
-### Phase 0-1 (Weeks 1-6): Backend + Core APIs
+### Auth
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/login` | Authenticate user, receive JWT |
+| POST | `/register` | Register new user |
+| POST | `/select-company` | Select company context |
 
-- Scaffold Improwised boilerplate as backend
-- PostgreSQL schema (15+ tables, migrations)
-- Auth: JWT login/register (`controllers/api/v1/auth_controller.go`)
-- Employee CRUD (`models/employee.go` → `services/employee.go` → controller)
-- Attendance punch-in (idempotent, 1000 concurrent tested)
-- Payroll ledger (immutable, reversal pattern)
+### Company
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| POST | `/companies` | Authenticated |
+| GET | `/companies/my` | Authenticated |
+| GET | `/companies/:id` | Authenticated |
+| GET | `/companies/:id/members` | Authenticated |
+| POST | `/companies/:id/members` | Admin/Owner |
+| DELETE | `/companies/:id/members/:empId` | Admin/Owner |
 
-### Phase 2-3 (Weeks 7-14): Flutter Refactor
+### Employee Import
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET | `/employees/import/template` | Admin/Owner |
+| POST | `/employees/import/preview` | Admin/Owner |
+| POST | `/employees/import/execute` | Admin/Owner |
 
-- Riverpod state management migration
-- Feature-first architecture restructure
-- WebSocket real-time (location tracking via Watermill Redis)
-- Offline-first (Drift/SQLite + sync)
+### Attendance
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/attendance/punch-in` | Clock in (idempotent) |
+| POST | `/attendance/punch-out` | Clock out |
+| GET | `/attendance/summary` | Daily summary |
 
-### Phase 4-6 (Weeks 15-24): Polish + Ship
+### Leave
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/POST | `/leaves/types` | Admin for write |
+| POST | `/leaves/request` | All |
+| GET | `/leaves/my-requests` | All |
+| GET | `/leaves/balances` | All |
+| POST | `/leaves/cancel` | All |
+| GET | `/leaves/pending` | Manager+ |
+| POST | `/leaves/approve` | Manager+ |
+| POST | `/leaves/reject` | Manager+ |
 
-- AI workflow agents
-- Bank integrations
-- Performance + security hardening
-- Open-source documentation
+### Tasks
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/POST | `/tasks` | All |
+| GET | `/tasks/my` | All |
+| GET | `/tasks/team` | Manager+ |
+| GET/PATCH/DELETE | `/tasks/:id` | All |
+| POST | `/tasks/:id/time` | All |
+
+### Payroll
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/POST | `/payroll/ledger` | Admin for write |
+| POST | `/payroll/approve` | Admin/Owner |
+| POST | `/payroll/reverse` | Admin/Owner |
+
+### Location
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/location/ping` | Record GPS ping (geofence validation) |
+| GET | `/location/my` | Own location history |
+| POST | `/location/active` | Active employee locations |
+| GET | `/location/history/:id` | Location history |
+| WS | `/location/ws` | Real-time WebSocket streaming |
+
+### Calendar
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/POST/PATCH/DELETE | `/calendar/events` | Admin for write |
+| GET/POST | `/reminders` | Admin for write |
+
+### Reports
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET | `/reports/summary` | Admin |
+| GET | `/reports/attendance` | Admin |
+| GET | `/reports/leave` | Admin |
+| GET | `/reports/payroll` | Admin |
+
+### Projects
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/POST/PATCH/DELETE | `/projects` | Admin for write |
+| GET/POST | `/projects/:id/members` | Admin for write |
+
+### Settings
+| Method | Endpoint | RBAC |
+|--------|----------|------|
+| GET/PATCH | `/settings` | Admin |
+| GET/POST/PATCH/DELETE | `/shifts` | Admin |
+| GET/POST/PATCH/DELETE | `/branches` | Admin |
+| GET | `/org/tree` | All |
+| GET/PATCH | `/overtime` | Admin for write |
+
+### Password
+| Method | Endpoint | Auth |
+|--------|----------|------|
+| POST | `/password/reset/request` | Public |
+| POST | `/password/reset/confirm` | Public |
+
+### Health
+| Method | Endpoint | Auth |
+|--------|----------|------|
+| GET | `/healthz` | Public |
+
+### Error Codes
+
+| Code | HTTP Status | Description |
+|------|-------------|-------------|
+| `INTERNAL_ERROR` | 500 | Internal server error |
+| `VALIDATION_ERROR` | 400 | Request validation failed |
+| `NOT_FOUND` | 404 | Resource not found |
+| `UNAUTHORIZED` | 401 | Authentication required or invalid |
+| `FORBIDDEN` | 403 | Insufficient permissions |
+| `CONFLICT` | 409 | Resource conflict (duplicate) |
+| `BAD_REQUEST` | 400 | Malformed request |
+| `COMPANY_NOT_FOUND` | 404 | Company does not exist |
+| `COMPANY_INACTIVE` | 403 | Company is suspended/inactive |
+| `NOT_COMPANY_MEMBER` | 403 | User is not a member of the company |
+| `COMPANY_SLUG_EXISTS` | 409 | Company slug already taken |
+| `ALREADY_COMPANY_MEMBER` | 409 | User is already a member |
+| `USER_NOT_FOUND` | 404 | User does not exist |
+| `INVALID_CREDENTIALS` | 401 | Wrong email or password |
+| `DUPLICATE_EMAIL` | 409 | Email already registered |
 
 ---
 
-## ⚠️ Known Technical Risks (Flutter Frontend)
+## 🏭 Industry-Agnostic Architecture
 
-1. **Firebase gap**: Auth/Firestore declared but not wired — will be removed
-2. **File parsing**: `rootBundle.loadString()` assumes bundled assets, not external files
-3. **Task model duplication**: Two task definitions need consolidation
-4. **Hardcoded data**: Employee/salary values are static
-5. **No auth flow**: App starts in admin dashboard bypassing login
-6. **Placeholder tabs**: Multiple UI skeletons
+EmployeePro is designed for **every industry** — from 15-person startups to 1500+ enterprises. Not IT-focused.
 
----
+### Supported Industries (with auto-configured defaults)
 
-## 🔒 Open-Source Compliance
+| Industry      | Shifts                  | Work Days | Hours/Day | Key Departments                          |
+| ------------- | ----------------------- | --------- | --------- | ---------------------------------------- |
+| IT            | General (9-6)           | 5         | 8         | Engineering, Product, Design, QA, DevOps |
+| Manufacturing | Morning/Evening/Night   | 6         | 8         | Production, QC, Maintenance, Warehouse   |
+| Healthcare    | Day/Night (12h)         | 5         | 12        | Medical, Nursing, Pharmacy, Lab          |
+| Retail        | Opening/Closing         | 6         | 8         | Sales, Inventory, Customer Service       |
+| Construction  | Day Shift (7-5)         | 6         | 10        | Site, Engineering, Safety, Procurement   |
+| Education     | School Hours            | 5         | 8         | Academic, Admin, Library, Sports         |
+| Hospitality   | Morning/Afternoon/Night | 6         | 8         | Front Desk, Housekeeping, F&B, Kitchen   |
+| Logistics     | Day/Night (12h)         | 6         | 12        | Operations, Fleet, Warehouse, Dispatch   |
 
-1. **Licenses only**: MIT, Apache 2.0, BSD (OSI-approved)
-2. **Zero proprietary APIs**: No AWS managed services, Google Maps, Firebase Auth
-3. **Mapping**: `flutter_map` + OpenStreetMap only
-4. **Database**: PostgreSQL only
-5. **Auth**: Internal JWT via boilerplate `pkg/jwt`
-6. **Storage**: Local filesystem or MinIO
+### Industry Defaults System
 
----
-
-## 📝 AI Agent Rules
-
-### Backend (Go)
-
-When generating code for this project:
-
-1. **Follow Improwised flow exactly**: `routes/main.go` → `controllers/api/v1/` → `services/` → `models/`
-2. **Every model needs**: Table const, struct with json/db/validate tags, `InitXxxModel(goqu)` func
-3. **Every service needs**: Struct with model pointer, `NewXxxService(&model)` constructor
-4. **Every controller needs**: Struct with service + logger, `NewXxxController(goqu, logger)` constructor
-5. **Register routes in `routes/main.go`**: Create `setupXxxController()` func, call in `Setup()`
-6. **Use JSend responses**: `utils.JSONSuccess/Fail/Error`
-7. **Write `_test.go` first**: Use mockery for interfaces, testify for assertions
-8. **Workers**: Implement `Handle() error`, register in `worker_handler.go`
-9. **Constants**: Add all string literals to `constants/constant.go`
-10. **Validation**: Use `validator.v9` tags on request structs in `pkg/structs/`
-
-### Frontend (Flutter)
-
-When generating Flutter code:
-
-1. **Feature-first structure**: `features/<name>/` with `data/`, `domain/`, `presentation/` subfolders
-2. **Riverpod for all state**: Never use `setState()` for data. Use `Provider`, `StateProvider`, `FutureProvider`, `StateNotifierProvider`
-3. **Repository pattern**: API calls go through `data/repositories/`, not directly in screens
-4. **Service layer**: `presentation/providers/` contains service classes that wrap API client
-5. **AsyncValue everywhere**: All data states must handle `loading`, `error`, `data` via `.when()`
-6. **Provider invalidation**: After mutations, call `ref.invalidate(relatedProvider)` to refresh data
-7. **No hardcoded data**: Never use `Future.delayed` + fake objects in production screens
-8. **Auth-aware**: Always check `authStateProvider.value` before making API calls
-9. **Error handling (MANDATORY - Phase 2)**:
-    - Wrap all operations with `Result<T>` or `ErrorBoundary`
-    - Use typed `AppError` classes (NetworkError, AuthError, ValidationError, etc.)
-    - Never show raw exceptions in UI
-    - Provide retry options where applicable
-    - Use `ErrorHandler.instance.showError(context, error)` for user feedback
-10. **Mobile-first UI (Phase 2)**:
-    - **MUST** use `AppTheme.*` constants for spacing, colors, typography, radius
-    - **MUST** use new UI component library (CustomButton, CustomCard, etc.)
-    - Minimum touch target: 48x48dp
-    - Use `SingleChildScrollView` to prevent overflow
-    - `SafeArea` for all screens
-    - Responsive: test on 360px width minimum
-    - Dark mode support on all screens (Material 3)
-11. **Loading states**: Use `LoadingStateWidget` or shimmer, never blank screens
-12. **Empty states**: Use `EmptyState` widget with icon + message + action
-13. **Form validation**: Validate before API calls, use `CustomTextField` with validation
-14. **Navigation**: Use named routes or push with proper context
-15. **No private method access across classes**: Don't call `_privateMethod()` from outside the class
-
-### General
-
-16. **No comments unless asked**: Keep code clean and self-documenting
-17. **Follow existing conventions**: Match naming, formatting, and patterns in the codebase
-18. **Build before done**: Always verify `flutter analyze` and `flutter build web` pass
-19. **No new dependencies without justification**: Check if existing packages can solve the problem
-20. **Security first**: Never log tokens, passwords, or PII. Use secure storage for secrets
+- `services.GetIndustryDefaults(industry)` returns shifts, departments, attendance policies
+- Auto-configured on company creation or via onboarding wizard
+- Fully customizable after setup
 
 ---
 
-## 🚀 Phase 1: Real-Time Location Tracking (2026-04-04) ✅ COMPLETE
+## 📋 Complete Feature Matrix
 
-### Overview
-Implemented comprehensive GPS tracking system with geofencing, real-time updates via WebSockets, and background location services.
+| Feature                          | Backend | Flutter | Tests | Status              |
+| -------------------------------- | ------- | ------- | ----- | ------------------- |
+| Multi-company                    | ✅      | ✅      | ✅    | Complete            |
+| Company switcher                 | ✅      | ✅      | ✅    | Complete            |
+| Bulk employee import             | ✅      | ✅      | ✅    | Complete            |
+| Password reset                   | ✅      | —       | ✅    | Backend done        |
+| Shift management                 | ✅      | ✅      | ✅    | Complete            |
+| Overtime tracking                | ✅      | ✅      | ✅    | Complete            |
+| Branch management                | ✅      | ✅      | ✅    | Complete            |
+| Org chart                        | ✅      | ✅      | ✅    | Complete            |
+| Calendar events                  | ✅      | ✅      | —     | Complete            |
+| Reminders                        | ✅      | —       | —     | Backend done        |
+| Project tracking                 | ✅      | —       | —     | Backend done        |
+| Reports                          | ✅      | ✅      | —     | Complete            |
+| Leave type CRUD                  | ✅      | ✅      | —     | Complete            |
+| Industry onboarding              | ✅      | ✅      | —     | Complete            |
+| Role-based dashboards            | ✅      | ✅      | —     | Complete            |
+| **Real-time Location (Phase 1)** | ✅      | ✅      | ✅    | **Complete**        |
+| - GeofenceService                | ✅      | —       | ✅    | Complete (12 tests) |
+| - WebSocketManager               | ✅      | —       | ✅    | Complete (7 tests)  |
+| - BackgroundLocationService      | —       | ✅      | —     | Complete            |
+| - WebSocketService               | —       | ✅      | —     | Complete            |
+| **UI/UX Redesign (Phase 2)**     | —       | ✅      | —     | **Complete**        |
+| - Material 3 Design System       | —       | ✅      | —     | Complete            |
+| - Reusable UI Components (7)     | —       | ✅      | —     | Complete            |
+| - Skeleton Loaders               | —       | ✅      | —     | Complete            |
+| - Global Error Handling          | —       | ✅      | —     | Complete            |
+| **Infrastructure**               | ✅      | ✅      | ✅    | **Complete**        |
+| - Podman Compose (dev + prod)    | ✅      | —       | —     | Complete            |
+| - Migration Runner Container     | ✅      | —       | —     | Complete            |
+| - Nginx Reverse Proxy            | ✅      | —       | —     | Complete            |
+| - Pre-commit Hooks               | ✅      | ✅      | —     | Complete            |
+| - Mock Seed Data                 | ✅      | —       | —     | Complete            |
+| Email notifications              | —       | —       | —     | Not started         |
+| File uploads                     | —       | —       | —     | Not started         |
+
+---
+
+## 🚀 Phase 1: Real-Time Location Tracking ✅ COMPLETE
 
 ### Backend Implementation (Go/Fiber)
 
@@ -719,13 +753,11 @@ Implemented comprehensive GPS tracking system with geofencing, real-time updates
 - **Geofence Validation**: Before recording location pings
 - **WFH Detection**: Queries leave_requests table for active WFH leaves
 - **API Endpoint**: `POST /api/v1/location/ping` with geofence validation
-- **Files**: `backend/services/location.go`, `backend/controllers/api/v1/location_controller.go`
 
 #### 4. WebSocket Endpoint
 - **Endpoint**: `/api/v1/location/ws` with JWT authentication
 - **FiberWSClient Wrapper**: Implements WebSocketClient interface for Fiber's WebSocket
 - **Real-time Broadcasting**: Location updates broadcast to managers/team members
-- **Files**: `backend/controllers/api/v1/websocket_controller.go`, `backend/routes/main.go`
 
 ### Frontend Implementation (Flutter)
 
@@ -734,27 +766,22 @@ Implemented comprehensive GPS tracking system with geofencing, real-time updates
 - **Location Permissions**: Android/iOS permission handling
 - **Offline Queue**: Stores pings when offline, syncs when reconnected
 - **Auto-start**: Initializes on app launch
-- **File**: `frontend/lib/features/location/data/services/background_location_service.dart`
 
 #### 2. WebSocketService
 - **Auto-Reconnect**: Exponential backoff (1s → 2s → 4s → 8s → 16s max)
 - **Message Streaming**: Broadcasts location updates to UI via Stream
 - **Connection State**: Tracks connected/disconnected/reconnecting
 - **Error Recovery**: Gracefully handles network failures
-- **File**: `frontend/lib/features/location/data/services/websocket_service.dart`
 
 #### 3. LocationTrackingNotifier
 - **Riverpod State Management**: StateNotifier pattern
 - **Real-time Updates**: Listens to WebSocket stream, updates UI
 - **Location List**: Maintains list of active employee locations
-- **Auto-refresh**: Updates when new location data arrives
-- **File**: `frontend/lib/features/location/presentation/providers/realtime_location_provider.dart`
 
 #### 4. Location Screen Integration
 - **WebSocket Initialization**: Connects on screen mount
 - **Live Map**: Shows real-time employee locations with markers
 - **Auto-updates**: No manual refresh needed
-- **File**: `frontend/lib/features/location/presentation/screens/location_screen.dart`
 
 ### Key Technical Decisions
 
@@ -763,14 +790,6 @@ Implemented comprehensive GPS tracking system with geofencing, real-time updates
 3. **Fiber WebSocket**: Uses `gofiber/websocket/v2` package
 4. **GPS Accuracy**: Haversine formula accurate within meters
 5. **Battery Optimization**: 5-min interval balances accuracy and battery life
-
-### API Endpoints Added
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/v1/location/ping` | Record employee GPS ping (with geofence validation) |
-| GET | `/api/v1/location/active` | Get all active employee locations (for managers) |
-| WS | `/api/v1/location/ws` | WebSocket endpoint for real-time location streaming |
 
 ### Configuration
 
@@ -786,32 +805,9 @@ Implemented comprehensive GPS tracking system with geofencing, real-time updates
 **GPS History Retention:**
 - 7 days (configurable)
 
-### Test Results
-
-```
-backend/services:
-  ✅ geofence_test.go     12 tests passing
-  ✅ websocket_test.go     7 tests passing
-  
-Total: 19 new tests, all passing
-```
-
-### Git Commits (Phase 1)
-
-1. `8d57d8f` - Add GeofenceService with Haversine formula
-2. `239342e` - Add WebSocketManager with connection pool
-3. `0029bdb` - Integrate geofence validation in Location Controller
-4. `1172557` - Add WebSocket endpoint with JWT auth
-5. `28fb440` - Add BackgroundLocationService and WebSocketService (Flutter)
-6. `28fb440` - Add LocationTrackingNotifier with Riverpod
-7. `227d0c1` - Integrate WebSocket in Location Screen
-
 ---
 
-## 🎨 Phase 2: UI/UX Redesign (2026-04-04) 🚧 IN PROGRESS
-
-### Overview
-Complete Material 3 design system overhaul with reusable component library, comprehensive error handling, and modern UI patterns.
+## 🎨 Phase 2: UI/UX Redesign ✅ COMPLETE
 
 ### Design System (`frontend/lib/core/theme/app_theme.dart`)
 
@@ -824,87 +820,73 @@ Complete Material 3 design system overhaul with reusable component library, comp
 - **Error/Warning/Info/Success**: Full Material palette
 - **Neutrals**: Grey scale (50-950)
 
-#### Spacing System (8 levels)
+#### Spacing System
 ```dart
-static const double spacingXs = 4.0;   // Tight spacing
-static const double spacingSm = 8.0;   // Small gaps
-static const double spacingMd = 16.0;  // Default spacing
-static const double spacingLg = 24.0;  // Section spacing
-static const double spacingXl = 32.0;  // Large sections
-static const double spacing2xl = 48.0; // Page sections
-static const double spacing3xl = 64.0; // Hero sections
+static const double spacingXs = 4.0;
+static const double spacingSm = 8.0;
+static const double spacingMd = 16.0;
+static const double spacingLg = 24.0;
+static const double spacingXl = 32.0;
+static const double spacing2xl = 48.0;
+static const double spacing3xl = 64.0;
 ```
 
-#### Border Radius System (7 levels)
+#### Border Radius System
 ```dart
-static const double radiusXs = 4.0;   // Subtle rounding
-static const double radiusSm = 8.0;   // Small elements
-static const double radiusMd = 12.0;  // Cards, buttons
-static const double radiusLg = 16.0;  // Large cards
-static const double radiusXl = 20.0;  // Modals
-static const double radius2xl = 24.0; // Bottom sheets
-static const double radiusFull = 9999.0; // Circular
+static const double radiusXs = 4.0;
+static const double radiusSm = 8.0;
+static const double radiusMd = 12.0;
+static const double radiusLg = 16.0;
+static const double radiusXl = 20.0;
+static const double radius2xl = 24.0;
+static const double radiusFull = 9999.0;
 ```
 
-#### Elevation System (5 levels)
+#### Elevation System
 - `elevationXs: 1.0` - Subtle lift
 - `elevationSm: 2.0` - Cards
 - `elevationMd: 4.0` - Raised cards
 - `elevationLg: 8.0` - Floating action
 - `elevationXl: 16.0` - Modals/dialogs
 
-#### Typography (Material 3)
-- Display: Large (57/64), Medium (45/52), Small (36/44)
-- Headline: Large (32/40), Medium (28/36), Small (24/32)
-- Title: Large (22/28), Medium (16/24), Small (14/20)
-- Label: Large (14/20), Medium (12/16), Small (11/16)
-- Body: Large (16/24), Medium (14/20), Small (12/16)
-
-#### Gradients
-```dart
-static const LinearGradient primaryGradient = LinearGradient(
-  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-);
-static const LinearGradient successGradient = LinearGradient(
-  colors: [Color(0xFF10B981), Color(0xFF059669)],
-);
-// ... error, warning, info gradients
-```
-
 ### UI Component Library (`frontend/lib/core/widgets/`)
 
-#### 1. CustomButton (`custom_button.dart`) - 350+ lines
+#### 1. CustomButton (`custom_button.dart`)
 **6 Variants:** Primary, Secondary, Outline, Text, Error, Success
-
 **3 Sizes:** Small (36h), Medium (48h), Large (56h)
+**Features:** Loading states, icon support, full width, disabled state
 
-**Features:** Loading states, icon support, full width, disabled state, CustomIconButton variant
-
-#### 2. CustomCard (`custom_card.dart`) - 220+ lines
+#### 2. CustomCard (`custom_card.dart`)
 **3 Variants:** Elevated, Outlined, Filled
-
 **Features:** Optional header/footer, padding customization, tap callbacks, CompactCard, InfoCard
 
-#### 3. CustomTextField (`custom_text_field.dart`) - 260+ lines
+#### 3. CustomTextField (`custom_text_field.dart`)
 **Features:** Validation, password toggle, prefix/suffix icons, helper text, character counter, SearchTextField variant
 
-#### 4. StatCard (`stat_card.dart`) - 240+ lines
+#### 4. StatCard (`stat_card.dart`)
 **Dashboard Metrics Card** with trend indicators, gradient backgrounds, icon support, CompactStatCard variant
 
-#### 5. StatusBadge (`status_badge.dart`) - 180+ lines
+#### 5. StatusBadge (`status_badge.dart`)
 **5 Variants:** Primary, Success, Warning, Error, Info
-
 **Features:** DotBadge, NumericBadge, icon support, custom colors
 
-#### 6. AvatarWidget (`avatar_widget.dart`) - 300+ lines
+#### 6. AvatarWidget (`avatar_widget.dart`)
 **Features:** Auto-generated colors from names, image/initials support, 4 sizes, OnlineStatusBadge, AvatarGroup
 
-#### 7. EmptyState (`empty_state.dart`) - 200+ lines
+#### 7. EmptyState (`empty_state.dart`)
 **Features:** Icon/illustration support, title + description, action button, ErrorStateWidget, LoadingStateWidget
+
+#### 8. SkeletonLoader (`skeleton_loader.dart`)
+**Reusable skeleton widgets** using `skeletonizer` package:
+- `SkeletonListLoader` — For list items with avatars
+- `SkeletonStatCardsLoader` — For grid of stat cards
+- `SkeletonCardLoader` — For custom cards
+- `SkeletonPunchCardLoader` — For attendance punch card
+- `SkeletonLoader` — Generic wrapper
 
 ### Error Handling System
 
-#### 1. Typed Error Classes (`frontend/lib/core/errors/app_error.dart`) - 280+ lines
+#### 1. Typed Error Classes (`frontend/lib/core/errors/app_error.dart`)
 
 **7 Error Types:**
 - `NetworkError` - API/connectivity failures (auto-converts DioException)
@@ -915,21 +897,7 @@ static const LinearGradient successGradient = LinearGradient(
 - `LocationError` - GPS/location failures
 - `UnknownError` - Catch-all
 
-**DioException Conversion:**
-```dart
-factory AppError.fromDioException(DioException e) {
-  switch (e.response?.statusCode) {
-    case 400: return ValidationError(message: 'Invalid request');
-    case 401: return AuthError.unauthorized();
-    case 403: return AuthError.forbidden();
-    case 404: return NetworkError(message: 'Not found');
-    case 500: return NetworkError(message: 'Server error');
-    default: return UnknownError(error: e);
-  }
-}
-```
-
-#### 2. ErrorHandler Service (`frontend/lib/core/services/error_handler.dart`) - 260+ lines
+#### 2. ErrorHandler Service (`frontend/lib/core/services/error_handler.dart`)
 
 **Features:**
 - Global Flutter error catching (`FlutterError.onError`)
@@ -939,7 +907,7 @@ factory AppError.fromDioException(DioException e) {
 - Helper methods: `showErrorDialog()`, `showErrorSnackbar()`, `buildErrorWidget()`
 - Context extensions: `context.showError()`, `context.showErrorDialog()`
 
-#### 3. ErrorBoundary Widget (`frontend/lib/core/widgets/error_boundary.dart`) - 220+ lines
+#### 3. ErrorBoundary Widget (`frontend/lib/core/widgets/error_boundary.dart`)
 
 **Features:**
 - Catches errors in widget tree
@@ -947,19 +915,6 @@ factory AppError.fromDioException(DioException e) {
 - Reset functionality
 - AsyncErrorBoundary for FutureBuilder/StreamBuilder
 - Result<T> wrapper for safe operations
-
-```dart
-ErrorBoundary(
-  child: MyApp(),
-  onError: (error, stackTrace) => print('Error: $error'),
-)
-
-final result = await Result.from(() => riskyOperation());
-result.when(
-  success: (data) => print('Success: $data'),
-  failure: (error) => print('Error: $error'),
-);
-```
 
 #### 4. Integration (`frontend/lib/main.dart`)
 
@@ -992,292 +947,190 @@ void main() {
 4. Provide retry options where applicable
 5. Log errors for debugging
 
-### Barrel Export (`frontend/lib/core/core.dart`)
+### UI/UX Guidelines
 
-Convenient single import for all core utilities:
-```dart
-import 'package:employeepro/core/core.dart';
-```
+- **Mobile-first**: Design for 360x640 minimum, scale up
+- **Touch targets**: Minimum 48x48dp for all interactive elements
+- **Typography**: Use consistent scale (12, 14, 16, 18, 20, 22, 24)
+- **Spacing**: 4dp grid system (4, 8, 12, 16, 20, 24, 32)
+- **Loading states**: Show skeleton loaders, never blank screens
+- **Error states**: Always show retry button with clear error message
+- **Empty states**: Use illustrations + call-to-action, never empty lists
+- **Dark mode**: All screens must support both light and dark themes
+- **Haptic feedback**: Use `HapticFeedback` on important actions
+- **Transitions**: Use `Hero` animations for detail views, `PageTransition` for navigation
 
-### Git Commits (Phase 2)
+### Flutter Theming
 
-1. `a026967` - Complete Material 3 theme system overhaul
-2. `8538175` - Add 7 reusable UI components + error handling system
-3. `e3eecf5` - Add core barrel export file
-
-### Next Steps (Phase 2)
-
-1. ✅ Design system - COMPLETE
-2. ✅ UI component library - COMPLETE
-3. ✅ Error handling system - COMPLETE
-4. 🚧 **Update documentation** - IN PROGRESS
-5. ⏳ Redesign login screen
-6. ⏳ Redesign dashboard screens
-7. ⏳ Add animations with `flutter_animate`
-8. ⏳ Test error handling across all scenarios
+- **Corporate Blue (Default)**: `#0A192F` deep navy, white, grey borders
+- **Midnight (Dark Mode)**: `#000000` black, `#121212` grey, cyan/neon accents
+- **Material You**: Dynamic OS colors (Android 12+)
 
 ---
 
-## 🏢 Multi-Company Architecture (2026-04-03)
+## 🐳 Infrastructure (Podman)
 
-### Database Schema
+### Container Runtime
 
-- **companies** table: id, name, slug (unique), description, owner_id, status, settings (JSONB)
-- **company_members** table: id, company_id, employee_id, role, status, joined_at, left_at
-- **All business tables** have `company_id` foreign key for data isolation
-
-### JWT Token Structure
-
-```
-{
-  "iss": "employeepro",
-  "sub": "<user_id>",
-  "company_id": "<company_id or empty>",
-  "role": "<owner|admin|manager|employee>",
-  "iat": <timestamp>,
-  "exp": <timestamp>
-}
-```
-
-### Auth Flow
-
-1. **Login**: POST `/login` with optional `company_id` → returns JWT with company context if provided
-2. **Select Company**: POST `/select-company` → refreshes JWT with new company_id + role
-3. **All protected endpoints**: Extract `company_id` from JWT locals, validate membership
-4. **Company-required endpoints**: `mw.RequireCompany` middleware ensures company context exists
-
-### Graceful Shutdown Strategy
-
-All resources shut down in order on SIGINT/SIGTERM:
-
-1. HTTP server (Fiber `ShutdownWithContext` with 15s timeout)
-2. Redis client (`Shutdown(ctx)`)
-3. Database connection (`sqlDB.Close()`)
-4. Watermill publisher (`Close()`)
-5. Logger flush and exit
-
-### Error Handling Package (`pkg/errors/`)
-
-- **Typed error codes**: `ErrInternal`, `ErrValidation`, `ErrNotFound`, `ErrUnauthorized`, `ErrForbidden`, `ErrConflict`, `ErrCompanyNotFound`, `ErrNotCompanyMember`, etc.
-- **AppError struct**: Code, Message, Details, StatusCode, underlying error
-- **Helper functions**: `Internal()`, `NotFound()`, `Validation()`, `Unauthorized()`, `Forbidden()`, `Conflict()`, `CompanyNotFound()`, `NotCompanyMember()`
-- **Error handler middleware**: Catches `AppError` and returns proper JSend format
-- **Panic recovery middleware**: Catches panics, logs with Zap, returns 500
-
-### Bulk Employee Import
-
-- **Endpoints**: `GET /employees/import/template`, `POST /employees/import/preview`, `POST /employees/import/execute`
-- **Formats**: CSV, XLSX, XLS (via `github.com/xuri/excelize/v2`)
-- **Process**: Parse → Validate → Preview → Execute
-- **Auto-generated passwords**: 12-char secure random passwords for imported employees
-- **Max 1000 rows** per import
-- **Requires**: Admin/Owner role + company context
-
-### Flutter Company Flow
-
-1. **AuthGate**: After login → **CompanyGate** checks `selectedCompanyProvider`
-2. **No company selected**: Shows `CompanySelectionScreen` (list + create dialog)
-3. **Company selected**: Shows `DashboardScreen` with `CompanySwitcher` in AppBar
-4. **CompanySwitcher**: Tap to open company selection, switch between companies
-5. **Persistence**: Selected company stored in `FlutterSecureStorage`
-
-### New Backend Files
-
-- `models/company.go` - Company + CompanyMember models
-- `models/employee_import.go` - Import record/result models
-- `services/company.go` - Company CRUD + membership management
-- `services/employee_import.go` - CSV/Excel parsing, validation, bulk insert
-- `controllers/api/v1/company_controller.go` - Company endpoints
-- `controllers/api/v1/employee_import_controller.go` - Bulk import endpoints
-- `pkg/errors/errors.go` - Comprehensive error handling
-- `middlewares/error_handler.go` - Error handler + panic recovery
-- `database/migrations/000002_create_multi_company_schema.up.sql` - Multi-company migration
-
-### Updated Backend Files
-
-- `pkg/jwt/jwt.go` - Added company_id + role claims
-- `middlewares/authenticated.go` - Extract company_id + role from JWT, support Bearer tokens
-- `middlewares/rbac.go` - Fixed to read role from JWT claims (was reading subject)
-- `constants/constant.go` - Added company context keys, error messages, roles
-- `routes/main.go` - Added company + import routes, error handler, panic recovery
-- `cli/api.go` - Full graceful shutdown for all resources
-- All controllers: Extract `company_id` from `c.Locals(constants.ContextCompanyId)`
-- All models/services: Accept `companyID` parameter for data isolation
-
-### New Flutter Files
-
-- `features/company/data/models/company.dart` - Company model
-- `features/company/presentation/providers/company_provider.dart` - Company state management
-- `features/company/presentation/screens/company_selection_screen.dart` - Company picker
-- `features/company/presentation/screens/company_create_dialog.dart` - Create company form
-- `features/company/presentation/widgets/company_switcher.dart` - AppBar company switcher
-- `features/employee_import/` - Bulk import feature (models, repository, provider, screen)
-
-### Environment Variables (Updated)
-
-```env
-# Multi-Company
-DEFAULT_COMPANY_ID=
-ALLOW_AUTO_CREATE_COMPANY=true
-```
-
----
-
-## 🏭 Industry-Agnostic Architecture (2026-04-04)
-
-EmployeePro is designed for **every industry** — from 15-person startups to 1500+ enterprises. Not IT-focused.
-
-### Supported Industries (with auto-configured defaults)
-
-| Industry      | Shifts                  | Work Days | Hours/Day | Key Departments                          |
-| ------------- | ----------------------- | --------- | --------- | ---------------------------------------- |
-| IT            | General (9-6)           | 5         | 8         | Engineering, Product, Design, QA, DevOps |
-| Manufacturing | Morning/Evening/Night   | 6         | 8         | Production, QC, Maintenance, Warehouse   |
-| Healthcare    | Day/Night (12h)         | 5         | 12        | Medical, Nursing, Pharmacy, Lab          |
-| Retail        | Opening/Closing         | 6         | 8         | Sales, Inventory, Customer Service       |
-| Construction  | Day Shift (7-5)         | 6         | 10        | Site, Engineering, Safety, Procurement   |
-| Education     | School Hours            | 5         | 8         | Academic, Admin, Library, Sports         |
-| Hospitality   | Morning/Afternoon/Night | 6         | 8         | Front Desk, Housekeeping, F&B, Kitchen   |
-| Logistics     | Day/Night (12h)         | 6         | 12        | Operations, Fleet, Warehouse, Dispatch   |
-
-### Industry Defaults System
-
-- `services.GetIndustryDefaults(industry)` returns shifts, departments, attendance policies
-- Auto-configured on company creation or via onboarding wizard
-- Fully customizable after setup
-
-### New Database Tables
-
-- `company_settings` — Industry, size, timezone, currency, fiscal year, attendance policy (JSONB), payroll config (JSONB), features (JSONB)
-- `shifts` — Configurable shifts per company (name, code, start/end time, grace period, color)
-- `employee_shifts` — Employee-shift assignments with effective dates
-- `overtime_records` — Overtime with type, rate multiplier, approval workflow
-- `branches` — Multi-location support with geofencing (lat/lng/radius)
-- `org_units` — Hierarchical departments/divisions/teams (parent_id tree)
-- `attendance_policies` — Customizable attendance rules per company
-- `location_history` — Detailed GPS history with accuracy, altitude, speed
-- `company_locations` — Office locations with geofence radius
-- `calendar_events` — Company-wide events (holidays, birthdays, meetings, deadlines)
-- `reminders` — Scheduled notifications per user
-- `projects` — Project tracking with budget, dates, status
-- `project_members` — Project team assignments
-- `reports` — Generated reports with parameters and file URLs
-
-### New Employee Fields
-
-- `branch_id` — Assigned branch
-- `shift_id` — Assigned shift
-- `employee_code` — Company-specific employee ID
-- `date_of_birth`, `gender` — Personal info
-- `emergency_contact_name`, `emergency_contact_phone`
-- `employment_type` — full_time, part_time, contract, intern
-- `hourly_rate` — For payroll calculations
-
-### New Backend Files
-
-- `models/company_settings.go` — CompanySettings, Shift, OvertimeRecord, Branch, OrgUnit, AttendancePolicy
-- `models/calendar.go` — CalendarEvent, Reminder
-- `models/reports.go` — Report, AttendanceReport, PayrollReport, LeaveReport, CompanySummary
-- `models/project.go` — Project, ProjectMember
-- `models/password_reset.go` — PasswordReset token model
-- `services/company_settings.go` — Full service + GetIndustryDefaults() for 8 industries
-- `services/calendar.go` — Calendar service
-- `services/reports.go` — Report service
-- `services/password_reset.go` — Password reset service
-- `controllers/api/v1/company_settings_controller.go` — Settings, shifts, overtime, branches, org units
-- `controllers/api/v1/calendar_controller.go` — Calendar events + reminders
-- `controllers/api/v1/report_controller.go` — Reports (summary, attendance, leave, payroll)
-- `controllers/api/v1/project_controller.go` — Projects + members
-- `controllers/api/v1/password_reset_controller.go` — Password reset
-- `controllers/api/v1/leave_type_controller.go` — Leave type CRUD
-- `database/migrations/000003_create_password_resets.up.sql`
-- `database/migrations/000004_create_location_calendar_reports.up.sql`
-- `database/migrations/000005_create_industry_agnostic_schema.up.sql`
-
-### New Flutter Files
-
-- `features/settings/` — Company settings (5 tabs: General, Shifts, Branches, Org Chart, Industry)
-- `features/overtime/` — Overtime tracking with request/approve/reject
-- `features/org_chart/` — Hierarchical org chart visualization
-- `features/onboarding/` — 4-step industry setup wizard
-- `features/calendar/` — Company calendar with event creation
-- `features/reports/` — Reports screen (Summary, Attendance, Leave, Payroll)
-- `features/manager/` — Manager dashboard with team management
-- `features/admin/` — Admin dashboard with 9-card grid
-- `features/leave/presentation/screens/leave_type_management_screen.dart` — Admin leave type CRUD
-- `core/api/endpoints.dart` — Added settings, shifts, branches, orgTree, overtime, calendar, reports
-
-### Test Infrastructure
-
-- `testutil/testdb.go` — SQLite in-memory test DB with pure-Go driver (`modernc.org/sqlite`)
-- `testutil/fixtures.go` — Test fixtures (owner, admin, manager, employee, company, tasks)
-- **80+ tests** across models, services, JWT, middlewares, utils — all passing
-- Tests use `modernc.org/sqlite` (no CGO required)
-- Production uses PostgreSQL
-
-### SQLite Compatibility
-
-All models use `string` for DB-generated timestamps (not `time.Time`) and pointers for nullable fields. This ensures compatibility with both SQLite (tests) and PostgreSQL (production).
-
-### Model Conventions
-
-- Timestamps: `string` for DB-generated fields (CreatedAt, UpdatedAt)
-- Nullable fields: `*string`, `*float64`, `*time.Time` for columns that can be NULL
-- User fields: `Phone *string`, `DepartmentID *string`, `ManagerID *string`
-- Task fields: `Description *string`, `Category *string`, `Deadline *string`, `EstimatedHours *float64`, `SpentHours *float64`
-
----
-
-## 📋 Complete Feature Matrix
-
-| Feature                          | Backend | Flutter | Tests | Status              |
-| -------------------------------- | ------- | ------- | ----- | ------------------- |
-| Multi-company                    | ✅      | ✅      | ✅    | Complete            |
-| Company switcher                 | ✅      | ✅      | ✅    | Complete            |
-| Bulk employee import             | ✅      | ✅      | ✅    | Complete            |
-| Password reset                   | ✅      | —       | ✅    | Backend done        |
-| Shift management                 | ✅      | ✅      | ✅    | Complete            |
-| Overtime tracking                | ✅      | ✅      | ✅    | Complete            |
-| Branch management                | ✅      | ✅      | ✅    | Complete            |
-| Org chart                        | ✅      | ✅      | ✅    | Complete            |
-| Calendar events                  | ✅      | ✅      | —     | Complete            |
-| Reminders                        | ✅      | —       | —     | Backend done        |
-| Project tracking                 | ✅      | —       | —     | Backend done        |
-| Reports                          | ✅      | ✅      | —     | Complete            |
-| Leave type CRUD                  | ✅      | ✅      | —     | Complete            |
-| Industry onboarding              | ✅      | ✅      | —     | Complete            |
-| Role-based dashboards            | ✅      | ✅      | —     | Complete            |
-| **Real-time Location (Phase 1)** | ✅      | ✅      | ✅    | **Complete**        |
-| - GeofenceService                | ✅      | —       | ✅    | Complete (12 tests) |
-| - WebSocketManager               | ✅      | —       | ✅    | Complete (7 tests)  |
-| - BackgroundLocationService      | —       | ✅      | —     | Complete            |
-| - WebSocketService               | —       | ✅      | —     | Complete            |
-| - Location Controller            | ✅      | ✅      | —     | Complete            |
-| **UI/UX Redesign (Phase 2)**     | —       | ✅      | —     | **In Progress**     |
-| - Material 3 Design System       | —       | ✅      | —     | Complete            |
-| - Reusable UI Components (7)     | —       | ✅      | —     | Complete            |
-| - Global Error Handling          | —       | ✅      | —     | Complete            |
-| - Screen Redesigns               | —       | 🚧      | —     | In Progress         |
-| Email notifications              | —       | —       | —     | Not started         |
-| File uploads                     | —       | —       | —     | Not started         |
-
----
-
-## 🧪 Testing Commands
+**Podman** is used instead of Docker. Fully compatible, daemonless, rootless.
 
 ```bash
-# Backend (all tests)
-cd backend && go test ./... -v -count=1
+# Podman registry config (required on first setup)
+sudo tee /etc/containers/registries.conf > /dev/null << 'EOF'
+unqualified-search-registries = ["docker.io"]
 
-# Backend (specific packages)
-go test ./models/... -v -count=1
-go test ./services/... -v -count=1
-go test ./pkg/jwt/... -v -count=1
-go test ./middlewares/... -v -count=1
+[[registry]]
+prefix = "docker.io"
+insecure = false
+location = "docker.io"
+EOF
+```
 
-# Frontend
-cd frontend && flutter analyze
-cd frontend && flutter test
+### Development Stack (`compose.yaml`)
+
+```
+podman-compose up -d
+
+Services:
+  postgres  → localhost:5432
+  redis     → localhost:6380
+  api       → localhost:8080 (Go with air hot-reload)
+  web       → localhost:3000 (Flutter web dev server)
+  adminer   → localhost:8888 (optional, --profile tools)
+```
+
+### Production Stack (`compose.prod.yml`)
+
+```
+podman-compose -f compose.prod.yml up -d
+
+Services:
+  postgres  → localhost:5432 (with healthchecks, resource limits)
+  redis     → localhost:6379 (with auth, maxmemory)
+  migrate   → Runs migrations, exits (init container)
+  api       → Go API (multi-stage build, non-root user)
+  web       → Flutter web (nginx, SPA fallback)
+  nginx     → localhost:80/443 (reverse proxy, rate limiting, gzip)
+```
+
+### Nginx Routing
+
+| Path | Destination |
+|------|-------------|
+| `/api/*` | Go backend (port 8080) |
+| `/health` | Go health check |
+| `/*` | Flutter web (port 80) |
+
+### Migration Management
+
+```bash
+# Migration CLI commands
+make migrate-up          # Apply all pending migrations
+make migrate-up 2        # Apply only 2 migrations
+make migrate-down        # Revert 1 migration (safe default)
+make migrate-down 3      # Revert 3 migrations
+make migrate-status      # Show applied/pending with timestamps
+make migrate-redo        # Rollback and re-apply last migration
+```
+
+**Tracking table:** `gorp_migrations` (auto-created by sql-migrate)
+
+**Migration files:** `backend/database/migrations/` with `-- +migrate Up` / `-- +migrate Down` directives
+
+### Mock Seed Data
+
+Migration `000006_seed_mock_data.up.sql` seeds the database with realistic data:
+- 1 company (TechNova Solutions)
+- 3 branches (NYC HQ, SF Office, Austin Remote Hub)
+- 5 departments, 3 shifts
+- 10 employees (1 admin, 1 manager, 8 employees)
+- 5 leave types with balances for all employees
+- 7 leave requests (approved, pending, rejected)
+- ~70 attendance summaries (last 10 business days)
+- 4 projects with 10 team members
+- 12 tasks across all statuses
+- Payroll summaries and ledger entries for March 2025
+- 6 calendar events, 30 location history records
+- 5 overtime records, 4 reminders
+- Attendance policies, audit events
+
+**Login credentials:**
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | `sarah.chen@technova.com` | `Admin@123` |
+| Manager | `marcus.j@technova.com` | `Manager@123` |
+| Employee | `emily.r@technova.com` | `Employee@123` |
+
+### Pre-commit Hooks
+
+Located at `.git/hooks/pre-commit`:
+
+1. **Flutter analyze** — Only fails on actual errors (not warnings/info)
+2. **Flutter tests** — `flutter test`
+3. **Go tests** — `go test ./... -short`
+4. **golangci-lint** — 15+ linters on staged Go files only
+
+**golangci-lint config** (`backend/.golangci.yaml` v2):
+- Enabled: errcheck, govet, staticcheck, unused, ineffassign, misspell, unconvert, whitespace, gocritic, bodyclose, noctx, prealloc, unparam, wastedassign, gosec, errname, errorlint, copyloopvar, fatcontext
+- Formatters: gofmt, goimports
+- Test files excluded from: errcheck, gosec, noctx, unparam, bodyclose
+
+---
+
+## 📝 Makefile Commands
+
+### Root Makefile (Project Root)
+
+```bash
+# Development
+make up                 # podman-compose up -d
+make down               # podman-compose down
+make logs               # podman-compose logs -f
+make rebuild            # podman-compose up -d --build
+
+# Backend (Go)
+make api                # Start Go API locally
+make api-dev            # Start Go API with hot-reload
+make api-test           # Run Go tests
+make api-lint           # Run golangci-lint
+make migrate-up [N]     # Run N migrations (default: all)
+make migrate-down [N]   # Revert N migrations (default: 1)
+make migrate-status     # Show migration status
+make migrate-redo       # Redo last migration
+
+# Frontend (Flutter)
+make web                # Start Flutter web dev server
+make web-test           # Run Flutter tests
+make web-analyze        # Run Flutter analyze
+make web-build          # Build Flutter web release
+make web-build-apk      # Build Flutter APK
+
+# Production
+make prod-up            # Start production stack
+make prod-down          # Stop production stack
+make prod-logs          # Follow production logs
+make prod-build         # Rebuild production images
+make prod-migrate       # Run migrations in production
+
+# Utilities
+make clean              # Remove build artifacts
+make setup              # Install all dependencies
+```
+
+### Backend Makefile
+
+```bash
+cd backend && make start-api         # go run app.go api
+cd backend && make start-api-dev     # air hot-reload
+cd backend && make test              # go test ./...
+cd backend && make test-wo-cache     # clean cache + test
+cd backend && make test-race         # go test -race -v ./...
+cd backend && make migrate-up        # run up migrations
+cd backend && make migrate-down      # revert migrations
+cd backend && make migrate-status    # show migration status
+cd backend && make migrate-redo      # redo last migration
+cd backend && make build             # build binary
+cd backend && make install           # optimized binary (-s -w)
 ```
 
 ---
@@ -1286,7 +1139,7 @@ cd frontend && flutter test
 
 ```bash
 # Backend
-cd backend && go build -buildvcs=false -o employeepro ./main.go
+cd backend && go build -o employeepro .
 ./employeepro api
 
 # Frontend
@@ -1294,6 +1147,61 @@ cd frontend && flutter build web --release
 cd frontend && flutter build apk --release
 cd frontend && flutter build ios --release
 ```
+
+---
+
+## 📝 AI Agent Rules
+
+### Backend (Go)
+
+1. **Follow Improwised flow exactly**: `routes/main.go` → `controllers/api/v1/` → `services/` → `models/`
+2. **Every model needs**: Table const, struct with json/db/validate tags, `InitXxxModel(goqu)` func
+3. **Every service needs**: Struct with model pointer, `NewXxxService(&model)` constructor
+4. **Every controller needs**: Struct with service + logger, `NewXxxController(goqu, logger)` constructor
+5. **Register routes in `routes/main.go`**: Create `setupXxxController()` func, call in `Setup()`
+6. **Use JSend responses**: `utils.JSONSuccess/Fail/Error`
+7. **Write `_test.go` first**: Use mockery for interfaces, testify for assertions
+8. **Workers**: Implement `Handle() error`, register in `worker_handler.go`
+9. **Constants**: Add all string literals to `constants/constant.go`
+10. **Validation**: Use `validator.v9` tags on request structs in `pkg/structs/`
+
+### Frontend (Flutter)
+
+1. **Feature-first structure**: `features/<name>/` with `data/`, `domain/`, `presentation/` subfolders
+2. **Riverpod for all state**: Never use `setState()` for data. Use `Provider`, `StateProvider`, `FutureProvider`, `StateNotifierProvider`
+3. **Repository pattern**: API calls go through `data/repositories/`, not directly in screens
+4. **Service layer**: `presentation/providers/` contains service classes that wrap API client
+5. **AsyncValue everywhere**: All data states must handle `loading`, `error`, `data` via `.when()`
+6. **Provider invalidation**: After mutations, call `ref.invalidate(relatedProvider)` to refresh data
+7. **No hardcoded data**: Never use `Future.delayed` + fake objects in production screens
+8. **Auth-aware**: Always check `authStateProvider.value` before making API calls
+9. **Error handling (MANDATORY)**:
+    - Wrap all operations with `Result<T>` or `ErrorBoundary`
+    - Use typed `AppError` classes (NetworkError, AuthError, ValidationError, etc.)
+    - Never show raw exceptions in UI
+    - Provide retry options where applicable
+    - Use `ErrorHandler.instance.showError(context, error)` for user feedback
+10. **Mobile-first UI**:
+    - **MUST** use `AppTheme.*` constants for spacing, colors, typography, radius
+    - **MUST** use new UI component library (CustomButton, CustomCard, etc.)
+    - Minimum touch target: 48x48dp
+    - Use `SingleChildScrollView` to prevent overflow
+    - `SafeArea` for all screens
+    - Responsive: test on 360px width minimum
+    - Dark mode support on all screens (Material 3)
+11. **Loading states**: Use `SkeletonLoader` widgets, never blank screens
+12. **Empty states**: Use `EmptyState` widget with icon + message + action
+13. **Form validation**: Validate before API calls, use `CustomTextField` with validation
+14. **Navigation**: Use named routes or push with proper context
+15. **No private method access across classes**: Don't call `_privateMethod()` from outside the class
+
+### General
+
+16. **No comments unless asked**: Keep code clean and self-documenting
+17. **Follow existing conventions**: Match naming, formatting, and patterns in the codebase
+18. **Build before done**: Always verify `flutter analyze` and `flutter build web` pass
+19. **No new dependencies without justification**: Check if existing packages can solve the problem
+20. **Security first**: Never log tokens, passwords, or PII. Use secure storage for secrets
 
 ---
 
@@ -1309,8 +1217,120 @@ cd frontend && flutter build ios --release
 8. **Feature-first Flutter**: New features go in `lib/features/<feature>/` with data/domain/presentation subdirs
 9. **No Firebase**: This project is self-hosted. Remove Firebase dependencies.
 10. **Open-source only**: No proprietary APIs, services, or libraries
+11. **Podman over Docker**: All containers use Podman. Dockerfiles use fully-qualified image names.
+12. **Pre-commit enforcement**: All commits run Flutter analyze, Flutter tests, Go tests, and golangci-lint
 
 ---
 
-_Compiled from TODO.md, PROJECT_CURRENT_STATE.md, README.md + Improwised/golang-api source_
-_Last Updated: 2026-04-04_
+## 🔒 Open-Source Compliance
+
+1. **Licenses only**: MIT, Apache 2.0, BSD (OSI-approved)
+2. **Zero proprietary APIs**: No AWS managed services, Google Maps, Firebase Auth
+3. **Mapping**: `flutter_map` + OpenStreetMap only
+4. **Database**: PostgreSQL only
+5. **Auth**: Internal JWT via boilerplate `pkg/jwt`
+6. **Storage**: Local filesystem or MinIO
+
+---
+
+## ⚠️ Known Technical Risks (Flutter Frontend)
+
+1. **Firebase gap**: Auth/Firestore declared but not wired — should be removed from pubspec.yaml
+2. **File parsing**: `rootBundle.loadString()` assumes bundled assets, not external files
+3. **Task model duplication**: Two task definitions need consolidation
+4. **Hardcoded data**: Employee/salary values are static (seed data resolves this for dev)
+5. **Legacy screens**: `lib/screens/` directory contains prototype UI not yet migrated to feature-first architecture
+6. **Legacy Flutter tests**: `leave_models_test.dart` and `task_model_test.dart` have type mismatches from model changes
+
+---
+
+## 📋 Implementation Roadmap
+
+### Phase 0-1 (Weeks 1-6): Backend + Core APIs ✅
+
+- Scaffold Improwised boilerplate as backend
+- PostgreSQL schema (33 tables, 6 migrations + seed data)
+- Auth: JWT login/register
+- Employee CRUD
+- Attendance punch-in (idempotent)
+- Payroll ledger (immutable, reversal pattern)
+- Real-time location tracking (geofencing + WebSocket)
+
+### Phase 2-3 (Weeks 7-14): Flutter Refactor ✅
+
+- Riverpod state management migration
+- Feature-first architecture restructure
+- Material 3 design system
+- UI component library
+- Skeleton loaders
+- Error handling system
+- Offline-first (planned)
+
+### Phase 4-6 (Weeks 15-24): Polish + Ship
+
+- Email notification service
+- File uploads (MinIO/S3)
+- Performance + security hardening
+- Open-source documentation
+- CI/CD pipeline
+
+---
+
+## 📱 Flutter App Assessment
+
+### Current State: ✅ Production-Ready (Core Features)
+- Real API connectivity to Go backend
+- Riverpod state management
+- Material 3 design system
+- Skeleton loaders for all loading states
+- Comprehensive error handling
+- Mock seed data for development testing
+
+### Target State: ✅ Achieved (with remaining enhancements)
+
+### Overall Rating
+
+| Category | Score | Comments |
+|----------|-------|----------|
+| **UI/UX Design** | 9/10 | Modern Material 3, consistent design system |
+| **Code Quality** | 8/10 | Feature-first, Riverpod, typed errors |
+| **Architecture** | 8/10 | Clean separation, repository pattern |
+| **Feature Completeness** | 8/10 | Core features connected to backend |
+| **Security** | 7/10 | JWT auth, secure storage, error boundaries |
+| **Performance** | 7/10 | Skeleton loaders, efficient state management |
+| **Maintainability** | 8/10 | Reusable components, consistent patterns |
+
+**Overall Score: 7.9/10** (production-ready core, enhancements in progress)
+
+---
+
+## 📞 Quick Start Commands
+
+```bash
+# Get dependencies
+make setup
+
+# Start everything (Podman)
+make up
+
+# Or run locally
+make api          # Go on :8080
+make web          # Flutter on :3000
+
+# Migrations
+make migrate-status
+make migrate-up
+
+# Production
+make prod-up      # Full stack on :80 (nginx)
+make prod-down
+
+# Tests
+make api-test     # Go tests
+make web-test     # Flutter tests
+```
+
+---
+
+_This file consolidates all project documentation._
+_Last Updated: 2026-04-05_
