@@ -29,6 +29,8 @@ type CompanySettings struct {
 	AttendancePolicy string `json:"attendance_policy,omitempty" db:"attendance_policy"`
 	PayrollConfig    string `json:"payroll_config,omitempty" db:"payroll_config"`
 	Features         string `json:"features,omitempty" db:"features"`
+	GeofenceMode     string `json:"geofence_mode" db:"geofence_mode"`     // "strict", "warn", "disabled"
+	GeofenceRadius   int    `json:"geofence_radius" db:"geofence_radius"` // meters, default 500
 	CreatedAt        string `json:"created_at,omitempty" db:"created_at"`
 	UpdatedAt        string `json:"updated_at,omitempty" db:"updated_at"`
 }

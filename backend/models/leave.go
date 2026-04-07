@@ -1,6 +1,7 @@
 package models
 
 import (
+	"context"
 	"database/sql"
 	"time"
 
@@ -109,6 +110,20 @@ func (model *LeaveModel) GetLeaveRequestByID(id string) (LeaveRequest, error) {
 		return request, sql.ErrNoRows
 	}
 	return request, nil
+}
+
+func (model *LeaveModel) GetActiveLeaveRequestsForEmployee(ctx context.Context, employeeID, companyID, asOfDate string) ([]LeaveRequest, error) {
+	var requests []LeaveRequest
+	err := model.db.From(LeaveRequestsTable).
+		Where(goqu.Ex{
+			"employee_id": employeeID,
+			"company_id":  companyID,
+			"status":      "approved",
+		}).
+		Where(goqu.C("start_date").Lte(asOfDate)).
+		Where(goqu.C("end_date").Gte(asOfDate)).
+		ScanStructs(&requests)
+	return requests, err
 }
 
 func (model *LeaveModel) GetLeaveRequestsByEmployee(employeeID string, companyID string) ([]LeaveRequest, error) {

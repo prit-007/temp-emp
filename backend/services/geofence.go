@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
+	"time"
 
 	"github.com/employeepro/backend/models"
 )
@@ -13,6 +15,7 @@ type GeofenceService struct {
 	branchModel   *models.BranchModel
 	locationModel *models.LocationModel
 	userModel     *models.UserModel
+	leaveModel    *models.LeaveModel
 }
 
 func NewGeofenceService(branchModel *models.BranchModel, locationModel *models.LocationModel, userModel *models.UserModel) *GeofenceService {
@@ -20,6 +23,15 @@ func NewGeofenceService(branchModel *models.BranchModel, locationModel *models.L
 		branchModel:   branchModel,
 		locationModel: locationModel,
 		userModel:     userModel,
+	}
+}
+
+func NewGeofenceServiceWithLeave(branchModel *models.BranchModel, locationModel *models.LocationModel, userModel *models.UserModel, leaveModel *models.LeaveModel) *GeofenceService {
+	return &GeofenceService{
+		branchModel:   branchModel,
+		locationModel: locationModel,
+		userModel:     userModel,
+		leaveModel:    leaveModel,
 	}
 }
 
@@ -124,9 +136,34 @@ func (svc *GeofenceService) GetNearestBranch(ctx context.Context, lat, lon float
 }
 
 // CanWorkFromHome checks if employee is on work-from-home leave
-func (svc *GeofenceService) CanWorkFromHome(ctx context.Context, employeeID string) bool {
-	// TODO: Check if employee has active work-from-home leave
-	// For now, return false (geofence is strict)
+func (svc *GeofenceService) CanWorkFromHome(ctx context.Context, employeeID, companyID string) bool {
+	if svc.leaveModel == nil {
+		return false
+	}
+
+	today := time.Now().Format("2006-01-02")
+	leaves, err := svc.leaveModel.GetActiveLeaveRequestsForEmployee(ctx, employeeID, companyID, today)
+	if err != nil {
+		return false
+	}
+
+	for _, leave := range leaves {
+		lt, _ := svc.leaveModel.GetLeaveTypeByID(leave.LeaveTypeID, companyID)
+		if isWFHLeaveType(lt.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWFHLeaveType(name string) bool {
+	lowerName := strings.ToLower(name)
+	wfhTypes := []string{"work from home", "wfh", "remote", "work from home", "work-from-home", "telecommute"}
+	for _, t := range wfhTypes {
+		if strings.Contains(lowerName, t) {
+			return true
+		}
+	}
 	return false
 }
 

@@ -108,6 +108,8 @@ CREATE TABLE IF NOT EXISTS company_settings (
     attendance_policy TEXT DEFAULT '{}',
     payroll_config TEXT DEFAULT '{}',
     features TEXT DEFAULT '{}',
+    geofence_mode TEXT DEFAULT 'strict',
+    geofence_radius INTEGER DEFAULT 500,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

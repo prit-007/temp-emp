@@ -3,6 +3,7 @@ package watermill
 import (
 	"github.com/ThreeDotsLabs/watermill"
 	"github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream"
+	"github.com/ThreeDotsLabs/watermill/message"
 	"github.com/employeepro/backend/config"
 	"github.com/redis/go-redis/v9"
 )
@@ -26,8 +27,12 @@ func InitPublisher(cfg config.AppConfig, track bool) (*WatermillPublisher, error
 	return &WatermillPublisher{publisher: pub}, nil
 }
 
-func (w *WatermillPublisher) Publish(topic string, message interface{}) error {
-	// Encode message and publish
+func (w *WatermillPublisher) Publish(topic string, msgs ...*message.Message) error {
+	for _, msg := range msgs {
+		if err := w.publisher.Publish(topic, msg); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

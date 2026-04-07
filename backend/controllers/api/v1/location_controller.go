@@ -14,8 +14,9 @@ import (
 )
 
 type LocationController struct {
-	locationService *services.LocationService
-	logger          *zap.Logger
+	locationService    *services.LocationService
+	companySettingsSvc *services.CompanySettingsService
+	logger             *zap.Logger
 }
 
 func NewLocationController(goqu *goqu.Database, logger *zap.Logger) (*LocationController, error) {
@@ -34,11 +35,18 @@ func NewLocationController(goqu *goqu.Database, logger *zap.Logger) (*LocationCo
 		return nil, err
 	}
 
+	settingsModel, err := models.InitCompanySettingsModel(goqu)
+	if err != nil {
+		return nil, err
+	}
+
 	locationSvc := services.NewLocationService(&locationModel, &branchModel, &userModel, goqu)
+	settingsSvc := services.NewCompanySettingsService(&settingsModel, nil, nil, nil, nil, goqu)
 
 	return &LocationController{
-		locationService: locationSvc,
-		logger:          logger,
+		locationService:    locationSvc,
+		companySettingsSvc: settingsSvc,
+		logger:             logger,
 	}, nil
 }
 
@@ -56,9 +64,13 @@ func (ctrl *LocationController) PingLocation(c *fiber.Ctx) error {
 	employeeID := c.Locals(constants.ContextUid).(string)
 	companyID := c.Locals(constants.ContextCompanyId).(string)
 
-	// TODO: Fetch geofence mode from company settings
-	// For now, default to strict mode
-	isGeofenceStrict := true
+	geofenceMode := "strict"
+	settings, err := ctrl.companySettingsSvc.GetSettings(c.Context(), companyID)
+	if err == nil && settings.GeofenceMode != "" {
+		geofenceMode = settings.GeofenceMode
+	}
+
+	isGeofenceStrict := geofenceMode == "strict"
 
 	// Validate location against geofence rules
 	validationResult, err := ctrl.locationService.ValidateLocationWithGeofence(c.Context(), employeeID, companyID, req.Latitude, req.Longitude, isGeofenceStrict)
