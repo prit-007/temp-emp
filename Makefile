@@ -139,3 +139,14 @@ setup:
 	cd backend && go mod download
 	cd frontend && flutter pub get
 	@echo "All dependencies installed"
+
+# ──────────────────────────────────────────────
+# Session Management
+# ──────────────────────────────────────────────
+session-summary:
+	@echo "=== Recent Sessions ===" && head -20 .opencode/AGENTS.md | tail -10
+	@echo "" && echo "=== Recent Commits ===" && git log --oneline -10
+	@echo "" && echo "=== Pending Changes ===" && git status --short
+
+session-log:
+	@echo "=== Changes since last session ===" && git log --oneline -20

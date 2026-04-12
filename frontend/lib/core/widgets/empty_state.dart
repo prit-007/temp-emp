@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'custom_button.dart';
 
+enum EmptyStateType {
+  attendance,
+  payroll,
+  tasks,
+  employee,
+  team,
+  generic,
+}
+
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -9,6 +18,8 @@ class EmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final Widget? customIllustration;
+  final EmptyStateType? type;
+  final double? illustrationHeight;
 
   const EmptyState({
     super.key,
@@ -18,11 +29,46 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.customIllustration,
+    this.type,
+    this.illustrationHeight,
   });
+
+  String? get _assetPath {
+    switch (type) {
+      case EmptyStateType.attendance:
+        return 'lib/assets/illustrations/empty_states/attendance.jpg';
+      case EmptyStateType.payroll:
+        return 'lib/assets/illustrations/empty_states/payroll.jpg';
+      case EmptyStateType.tasks:
+        return 'lib/assets/illustrations/empty_states/tasks.jpg';
+      case EmptyStateType.employee:
+        return 'lib/assets/illustrations/empty_states/employee_management.jpg';
+      case EmptyStateType.team:
+        return 'lib/assets/illustrations/headers/team_time.jpg';
+      case EmptyStateType.generic:
+      case null:
+        return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    Widget illustrationWidget;
+
+    if (customIllustration != null) {
+      illustrationWidget = customIllustration!;
+    } else if (_assetPath != null) {
+      illustrationWidget = Image.asset(
+        _assetPath!,
+        height: illustrationHeight ?? 150,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildIconFallback(theme),
+      );
+    } else {
+      illustrationWidget = _buildIconFallback(theme);
+    }
 
     return Center(
       child: Padding(
@@ -31,25 +77,8 @@ class EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Illustration or icon
-            if (customIllustration != null)
-              customIllustration!
-            else
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  icon,
-                  size: 64,
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.5),
-                ),
-              ),
+            illustrationWidget,
             const SizedBox(height: AppTheme.spacingLg),
-            // Title
             Text(
               title,
               style: theme.textTheme.titleLarge?.copyWith(
@@ -58,7 +87,6 @@ class EmptyState extends StatelessWidget {
               ),
               textAlign: TextAlign.center,
             ),
-            // Message
             if (message != null) ...[
               const SizedBox(height: AppTheme.spacingSm),
               Text(
@@ -69,7 +97,6 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
             ],
-            // Action button
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: AppTheme.spacingLg),
               CustomButton(
@@ -81,6 +108,22 @@ class EmptyState extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildIconFallback(ThemeData theme) {
+    return Container(
+      width: 120,
+      height: 120,
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceVariant.withValues(alpha: 0.3),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        icon,
+        size: 64,
+        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
       ),
     );
   }

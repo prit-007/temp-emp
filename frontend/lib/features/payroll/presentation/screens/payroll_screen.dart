@@ -98,24 +98,13 @@ class _PayrollScreenState extends ConsumerState<PayrollScreen> {
     final theme = Theme.of(context);
 
     if (entries.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.receipt_long_rounded, size: 64, color: Colors.grey[400]),
-            const SizedBox(height: 16),
-            Text(
-              'No payroll entries for ${DateFormat('MMMM yyyy').format(_selectedMonth)}',
-              style: TextStyle(color: Colors.grey[600], fontSize: 16),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Payroll will appear once processed',
-              style: TextStyle(color: Colors.grey[500], fontSize: 14),
-            ),
-          ],
-        ).animate().fadeIn().scale(),
-      );
+      return EmptyState(
+        type: EmptyStateType.payroll,
+        icon: Icons.receipt_long_rounded,
+        title: 'No payroll entries',
+        message:
+            'Payroll entries for ${DateFormat('MMMM yyyy').format(_selectedMonth)} will appear here once processed.',
+      ).animate().fadeIn().scale();
     }
 
     double totalEarnings = 0;

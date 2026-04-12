@@ -72,11 +72,15 @@ func (model *EmailQueueModel) Create(email EmailQueue) error {
 
 func (model *EmailQueueModel) GetPending(limit int) ([]EmailQueue, error) {
 	emails := []EmailQueue{}
-	err := model.db.From(EmailQueueTable).
+	query := model.db.From(EmailQueueTable).
 		Where(goqu.Ex{"status": "pending"}).
-		Order(goqu.C("created_at").Asc()).
-		Limit(uint(limit)).
-		ScanStructs(&emails)
+		Order(goqu.C("created_at").Asc())
+
+	if limit > 0 {
+		query = query.Limit(uint(limit))
+	}
+
+	err := query.ScanStructs(&emails)
 	return emails, err
 }
 

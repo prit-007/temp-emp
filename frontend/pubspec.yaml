@@ -82,9 +82,8 @@ flutter:
   uses-material-design: true
 
   assets:
-    - lib/assets/images/welcome_screen/Page_2.png
-    - lib/assets/images/welcome_screen/Page_3.png
-    - lib/assets/images/welcome_screen/Page_4.png
-    - lib/assets/images/welcome_screen/Page_5.png
-    - lib/assets/images/welcome_screen/4910284.jpg
-    - lib/assets/images/welcome_screen/man-is-talking-woman-woman-with-phone-that-says-use-it_1108514-110805.jpg
+    - lib/assets/images/welcome_screen/
+    - lib/assets/illustrations/
+    - lib/assets/illustrations/auth/
+    - lib/assets/illustrations/empty_states/
+    - lib/assets/illustrations/headers/

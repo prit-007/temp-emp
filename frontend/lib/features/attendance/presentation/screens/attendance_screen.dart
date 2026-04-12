@@ -132,6 +132,30 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen> {
                   padding: const EdgeInsets.all(AppTheme.spacingLg),
                   child: Column(
                     children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                              'lib/assets/illustrations/empty_states/time_punching.jpg',
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const SizedBox.shrink(),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            isPunchedIn ? 'Punched In' : 'Ready to Check In',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.spacingLg),
                       // Punch button with ripple
                       Stack(
                         alignment: Alignment.center,

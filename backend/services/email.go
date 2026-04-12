@@ -50,16 +50,14 @@ func (svc *EmailService) SendEmail(toEmail, toName, subject, body string) error 
 }
 
 func (svc *EmailService) SendEmailHTML(toEmail, toName, subject, body, bodyHTML string) error {
-	if toName == "" {
-		toName = toEmail
-	}
+	_ = toName // toName parameter kept for future use
 
 	from := svc.config.FromEmail
 	if svc.config.FromName != "" {
 		from = fmt.Sprintf("%s <%s>", svc.config.FromName, svc.config.FromEmail)
 	}
 
-	msg := buildEmail(from, toEmail, toName, subject, body, bodyHTML)
+	msg := buildEmail(from, toEmail, subject, body, bodyHTML)
 
 	addr := fmt.Sprintf("%s:%d", svc.config.SMTPHost, svc.config.SMTPPort)
 
@@ -68,27 +66,20 @@ func (svc *EmailService) SendEmailHTML(toEmail, toName, subject, body, bodyHTML 
 		auth = smtp.PlainAuth("", svc.config.SMTPUsername, svc.config.SMTPPassword, svc.config.SMTPHost)
 	}
 
-	if svc.config.UseTLS {
-		err := smtp.SendMail(addr, auth, svc.config.FromEmail, []string{toEmail}, []byte(msg))
-		if err != nil {
-			return apperr.InternalWrap(err, "failed to send email")
-		}
-	} else {
-		err := smtp.SendMail(addr, auth, svc.config.FromEmail, []string{toEmail}, []byte(msg))
-		if err != nil {
-			return apperr.InternalWrap(err, "failed to send email")
-		}
+	err := smtp.SendMail(addr, auth, svc.config.FromEmail, []string{toEmail}, []byte(msg))
+	if err != nil {
+		return apperr.InternalWrap(err, "failed to send email")
 	}
 
 	return nil
 }
 
-func buildEmail(from, toEmail, toName, subject, body, bodyHTML string) string {
+func buildEmail(from, toEmail, subject, body, bodyHTML string) string {
 	var buf bytes.Buffer
 
-	buf.WriteString(fmt.Sprintf("From: %s\r\n", from))
-	buf.WriteString(fmt.Sprintf("To: %s\r\n", toEmail))
-	buf.WriteString(fmt.Sprintf("Subject: %s\r\n", subject))
+	buf.WriteString("From: " + from + "\r\n")
+	buf.WriteString("To: " + toEmail + "\r\n")
+	buf.WriteString("Subject: " + subject + "\r\n")
 	buf.WriteString("MIME-Version: 1.0\r\n")
 
 	if bodyHTML != "" {
@@ -100,9 +91,9 @@ func buildEmail(from, toEmail, toName, subject, body, bodyHTML string) string {
 	buf.WriteString("\r\n")
 
 	if bodyHTML != "" {
-		combined := `<html><body>` + bodyHTML + `</body></html>`
+		combined := "<html><body>" + bodyHTML + "</body></html>"
 		encoded := base64.StdEncoding.EncodeToString([]byte(combined))
-		buf.WriteString(fmt.Sprintf("Content-Transfer-Encoding: base64\r\n\r\n"))
+		buf.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
 		buf.WriteString(encoded)
 	} else {
 		buf.WriteString(body)
@@ -118,10 +109,11 @@ func (svc *EmailService) ProcessQueue(limit int) (int, error) {
 	}
 
 	sent := 0
-	for _, email := range emails {
+	for i := range emails {
+		email := &emails[i]
 		err := svc.SendEmailHTML(email.ToEmail, getString(email.ToName), email.Subject, email.Body, getString(email.BodyHTML))
 		if err != nil {
-			svc.emailModel.MarkFailed(email.ID, err.Error())
+			_ = svc.emailModel.MarkFailed(email.ID, err.Error())
 			continue
 		}
 
