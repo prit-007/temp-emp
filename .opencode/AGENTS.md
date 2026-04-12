@@ -5,6 +5,23 @@
 
 ---
 
+## 🔄 Session Management Rules
+
+### START of EVERY session:
+1. Read the `## 📜 Session Changelog` section below to understand recent changes
+2. Read `git log --oneline -20` to see recent commits
+3. Check for any pending changes with `git status`
+
+### END of EVERY session:
+1. Summarize what was accomplished in this session
+2. Update the `## 📜 Session Changelog` section with:
+   - Date (YYYY-MM-DD)
+   - Brief summary of changes (1-3 bullet points)
+   - Any known issues or follow-ups
+3. Run `git status` and prompt user to commit if there are changes
+
+---
+
 ## 🎯 Executive Summary
 
 EmployeePro is a cross-platform Employee Management System (EMS) transitioning from a Flutter prototype to a production-grade, open-source ERP.
@@ -968,6 +985,487 @@ void main() {
 
 ---
 
+## 🌟 Phase 4: X-Factor Operational Modules (Future — Not Current Focus)
+
+These features elevate EmployeePro from a standard ERP into a high-engagement, highly secure operational platform. They strictly utilize the existing G-F-P (Go-Flutter-Postgres) stack and offline-first Drift architecture.
+
+> **Status:** Planned. Not under active development. Current focus is on Phase 2 polish and stability.
+
+### 4.1 Zero-Knowledge Company Vault
+
+A secure, RBAC-protected module for sharing company secrets (AWS logins, shared credit cards, API keys) — replacing paid tools like 1Password for teams.
+
+#### Architecture
+
+- **Encryption Model:** Passwords are **never** sent in plain text. The Flutter app encrypts the payload using AES-256 with a company-specific master key derived locally on the device.
+- **Backend Storage:** The Go backend stores only the encrypted cipher-string in a `company_vault` table. It has zero knowledge of the actual secrets.
+- **Decryption:** Happens purely in memory on the device. The master key never leaves the device's secure storage.
+
+#### Backend (`backend/`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Model | `models/vault.go` | `VaultEntry` struct with `id`, `company_id`, `title`, `encrypted_payload`, `created_by`, `created_at`, `updated_at` |
+| Service | `services/vault_service.go` | CRUD operations, strict company isolation, RBAC enforcement |
+| Controller | `controllers/api/v1/vault_controller.go` | Strictly requires `Owner` or `Admin` role claims from JWT |
+| Migration | `database/migrations/XXX_create_company_vault.up.sql` | `company_vault` table with `encrypted_payload` (TEXT), `company_id` (FK), unique index on `(company_id, title)` |
+
+**Table Schema:**
+```sql
+CREATE TABLE company_vault (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    title TEXT NOT NULL,
+    category TEXT NOT NULL,
+    encrypted_payload TEXT NOT NULL,
+    created_by TEXT NOT NULL REFERENCES employees(id),
+    created_at TEXT NOT NULL DEFAULT NOW(),
+    updated_at TEXT NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_vault_company ON company_vault(company_id);
+```
+
+#### Frontend (`frontend/lib/features/vault/`)
+
+| Layer | File | Description |
+|-------|------|-------------|
+| Data | `data/models/vault_entry.dart` | Freezed model with `encryptedPayload` field |
+| Data | `data/repositories/vault_repository.dart` | API calls for CRUD on vault entries |
+| Domain | `domain/services/aes_service.dart` | AES-256-GCM encryption/decryption using `encrypt` package |
+| Domain | `domain/services/key_derivation.dart` | PBKDF2 key derivation from company master password |
+| Presentation | `presentation/providers/vault_provider.dart` | Riverpod StateNotifier for vault state |
+| Presentation | `presentation/screens/vault_screen.dart` | List of vault entries, add/edit dialogs |
+| Presentation | `presentation/widgets/vault_entry_card.dart` | Encrypted entry card with reveal-on-demand |
+
+**Security Flow:**
+1. Admin sets a company master password → stored in `flutter_secure_storage`
+2. When creating a vault entry: plaintext → AES-256-GCM encrypt (key derived from master) → send `encrypted_payload` to backend
+3. When reading: fetch `encrypted_payload` → decrypt locally → display in memory only (never written to disk)
+4. Master password change: re-encrypt all entries locally, update backend in batch
+
+**Key Packages:**
+- `encrypt: ^5.0.0` — AES-256-GCM encryption
+- `flutter_secure_storage: ^9.0.0` — Master key storage
+- `pointycastle: ^3.7.0` — PBKDF2 key derivation
+
+#### RBAC Matrix
+
+| Action | Owner | Admin | Manager | Employee |
+|--------|-------|-------|---------|----------|
+| Create entry | ✅ | ✅ | ❌ | ❌ |
+| View entries | ✅ | ✅ | ❌ | ❌ |
+| Edit entry | ✅ | ✅ | ❌ | ❌ |
+| Delete entry | ✅ | ✅ | ❌ | ❌ |
+| Change master key | ✅ | ❌ | ❌ | ❌ |
+
+---
+
+### 4.2 Dynamic Offline-First Audit Checklists
+
+Replaces expensive tools like iAuditor/SafetyCulture for retail, manufacturing, and hospitality audits.
+
+#### Architecture
+
+- **Backend:** Admins build checklist templates stored as `JSONB` in the `checklist_templates` Postgres table.
+- **Frontend:** Templates are pulled into the Flutter app and cached locally.
+- **Offline Execution:** Managers execute audits in areas with zero WiFi. Results and local image paths are saved to a local Drift SQLite database (`local_audits` table).
+- **Sync:** Upon reconnection, the sync logic (reusing patterns from `BackgroundLocationService`) flushes completed audits to the Go backend, uploading images to MinIO.
+
+#### Backend (`backend/`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Model | `models/checklist_template.go` | Template with `JSONB` schema definition |
+| Model | `models/audit_result.go` | Completed audit results |
+| Service | `services/checklist_service.go` | Template CRUD, result validation |
+| Controller | `controllers/api/v1/checklist_controller.go` | Template management, result submission |
+| Migration | `database/migrations/XXX_create_checklists.up.sql` | `checklist_templates` + `audit_results` tables |
+
+**Table Schema:**
+```sql
+CREATE TABLE checklist_templates (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    name TEXT NOT NULL,
+    category TEXT NOT NULL,
+    schema JSONB NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TEXT NOT NULL DEFAULT NOW(),
+    updated_at TEXT NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE audit_results (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    template_id TEXT NOT NULL REFERENCES checklist_templates(id),
+    executed_by TEXT NOT NULL REFERENCES employees(id),
+    location_id TEXT,
+    responses JSONB NOT NULL,
+    score DECIMAL(5,2),
+    status TEXT NOT NULL DEFAULT 'submitted',
+    images JSONB,
+    executed_at TEXT NOT NULL DEFAULT NOW(),
+    synced_at TEXT
+);
+```
+
+**Template JSONB Schema Example:**
+```json
+{
+  "sections": [
+    {
+      "title": "Fire Safety",
+      "questions": [
+        {"id": "q1", "text": "Fire extinguishers accessible?", "type": "boolean", "required": true},
+        {"id": "q2", "text": "Exit routes clear?", "type": "boolean", "required": true},
+        {"id": "q3", "text": "Notes", "type": "text", "required": false}
+      ]
+    },
+    {
+      "title": "Electrical",
+      "questions": [
+        {"id": "q4", "text": "Panel inspection photo", "type": "photo", "required": true},
+        {"id": "q5", "text": "Wiring condition", "type": "scale", "min": 1, "max": 5, "required": true}
+      ]
+    }
+  ]
+}
+```
+
+#### Frontend (`frontend/lib/features/audits/`)
+
+| Layer | File | Description |
+|-------|------|-------------|
+| Data | `data/models/checklist_template.dart` | Freezed model for template schema |
+| Data | `data/models/audit_response.dart` | Completed audit with responses |
+| Data | `data/databases/local_audit_database.dart` | **Drift** SQLite database for offline storage |
+| Data | `data/repositories/audit_repository.dart` | Dual-mode: Drift (offline) + API (online) |
+| Data | `data/services/audit_sync_service.dart` | Background sync on reconnection |
+| Domain | `domain/services/image_capture_service.dart` | Camera integration, local image storage |
+| Presentation | `presentation/providers/audit_provider.dart` | Riverpod provider for audit state |
+| Presentation | `presentation/screens/template_list_screen.dart` | Browse available audit templates |
+| Presentation | `presentation/screens/audit_execution_screen.dart` | Fill out checklist offline |
+| Presentation | `presentation/screens/audit_history_screen.dart` | View past audits, sync status |
+| Presentation | `presentation/widgets/checklist_question_widget.dart` | Dynamic question renderer (boolean, text, photo, scale) |
+
+**Offline Flow:**
+1. App downloads templates → caches in Drift
+2. Manager opens audit → fills questions (works 100% offline)
+3. Photos stored locally in app cache directory
+4. Audit saved to Drift with `status: 'pending_sync'`
+5. Connectivity restored → `AuditSyncService` uploads results + images to backend
+6. Backend stores in `audit_results`, images in MinIO, returns URLs
+7. Drift record updated with `synced_at` timestamp
+
+**Key Packages:**
+- `drift: ^2.15.0` — Reactive SQLite for offline-first
+- `drift_flutter: ^0.1.0` — Drift Flutter bindings
+- `image_picker: ^1.0.0` — Camera/gallery for audit photos
+- `connectivity_plus: ^6.0.0` — Network status monitoring
+
+---
+
+### 4.3 P2P Micro-Rewards (Kudos System)
+
+A gamification engine to drive daily app engagement, replacing tools like Bonusly.
+
+#### Architecture
+
+- **Ledger Backend:** Utilizes the exact same immutable, double-entry pattern as the `payroll_ledger`. A `kudos_ledger` table tracks "Company Coins".
+- **Automation:** A Go cron job runs on the 1st of every month, depositing 100 non-rollover allowance coins to every active employee.
+- **Frontend:** Employees can tip peers from the Employee Directory or a Public Kudos Feed.
+- **Redemption:** Coins can be redeemed via the Go API for extra leave days (auto-updates `leave_balances`) or company swag items.
+
+#### Backend (`backend/`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Model | `models/kudos_ledger.go` | Immutable double-entry ledger |
+| Model | `models/kudos_catalog.go` | Redeemable items catalog |
+| Service | `services/kudos_service.go` | Transfer, redeem, balance queries |
+| Service | `services/kudos_cron.go` | Monthly allowance distribution |
+| Controller | `controllers/api/v1/kudos_controller.go` | Send, redeem, feed, balance endpoints |
+| Migration | `database/migrations/XXX_create_kudos.up.sql` | `kudos_ledger` + `kudos_catalog` tables |
+
+**Table Schema:**
+```sql
+CREATE TABLE kudos_ledger (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    from_employee_id TEXT REFERENCES employees(id),
+    to_employee_id TEXT NOT NULL REFERENCES employees(id),
+    amount DECIMAL(10,2) NOT NULL,
+    type TEXT NOT NULL,
+    reference_type TEXT,
+    reference_id TEXT,
+    message TEXT,
+    created_at TEXT NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_kudos_company ON kudos_ledger(company_id);
+CREATE INDEX idx_kudos_employee ON kudos_ledger(to_employee_id);
+
+CREATE TABLE kudos_catalog (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    name TEXT NOT NULL,
+    description TEXT,
+    cost DECIMAL(10,2) NOT NULL,
+    type TEXT NOT NULL,
+    stock INTEGER,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TEXT NOT NULL DEFAULT NOW()
+);
+```
+
+**Double-Entry Pattern (same as payroll_ledger):**
+- Every transaction creates TWO rows: debit from sender, credit to receiver
+- System allowance: `from_employee_id = NULL`, `type = 'allowance'`
+- Balance = SUM(amount) WHERE `to_employee_id = ?`
+- Immutable: no UPDATE/DELETE, only new corrective entries
+
+**Monthly Cron Job:**
+```go
+func (svc *KudosCron) DistributeMonthlyAllowance() error {
+    // 1. Get all active employees for company
+    // 2. For each: INSERT INTO kudos_ledger (NULL, company_id, employee_id, 100, 'allowance', ...)
+    // 3. Log distribution
+}
+```
+
+#### Frontend (`frontend/lib/features/kudos/`)
+
+| Layer | File | Description |
+|-------|------|-------------|
+| Data | `data/models/kudos_entry.dart` | Freezed model for ledger entry |
+| Data | `data/models/kudos_catalog_item.dart` | Redeemable item model |
+| Data | `data/repositories/kudos_repository.dart` | API calls for kudos operations |
+| Presentation | `presentation/providers/kudos_provider.dart` | Riverpod provider for kudos state |
+| Presentation | `presentation/screens/kudos_feed_screen.dart` | Public feed of kudos transactions |
+| Presentation | `presentation/screens/kudos_catalog_screen.dart` | Browse redeemable items |
+| Presentation | `presentation/screens/send_kudos_screen.dart` | Tip peer with message |
+| Presentation | `presentation/widgets/kudos_balance_card.dart` | Gradient balance display |
+| Presentation | `presentation/widgets/kudos_feed_item.dart` | Feed item with avatar, message, amount |
+
+**Key Rules:**
+- Coins expire at end of month (non-rollover)
+- Minimum tip: 1 coin, Maximum tip per day: 10 coins
+- Monthly allowance: 100 coins (configurable per company)
+- Self-tipping: blocked
+
+---
+
+## 🔮 Phase 5: Elite Enterprise Integrations (Long-Term Vision)
+
+These modules define the future state of EmployeePro. They utilize containerized, open-source AI and computer vision platforms to replace premium SaaS subscriptions. They are strictly local and self-hosted via Podman to ensure **zero data exfiltration**.
+
+> **Status:** Visionary. Not under active development. Included for architectural planning.
+
+### 5.1 Private AI ERP Assistant (Local LLMs)
+
+Replaces proprietary AI copilots (Copilot, ChatGPT Enterprise). Allows employees to query their data using natural language: *"How many leaves do I have?"*, *"Who is on the marketing team?"*, *"Show me attendance anomalies this month."*
+
+#### Architecture
+
+- **Infrastructure:** **Ollama** deployed as an isolated Podman container on the same host as the Go backend.
+- **Backend Integration:** The Go API acts as a secure proxy. It receives the natural language query, sanitizes it, sends it to the local Ollama container (running lightweight models like Llama 3 8B or Qwen 2.5 7B), and maps the LLM's intent to safe, read-only Goqu SQL queries.
+- **Security:** 100% private. No company HR data is ever sent to OpenAI, Anthropic, Google, or any external API. All inference happens on-prem.
+
+#### Infrastructure (`compose.ai.yml`)
+
+```yaml
+services:
+  ollama:
+    image: docker.io/library/ollama:latest
+    container_name: employeepro-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+          cpus: "4"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  ollama_data:
+```
+
+#### Backend (`backend/`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Service | `services/ai_proxy.go` | Ollama HTTP client, query sanitization, response parsing |
+| Service | `services/ai_query_builder.go` | Maps LLM intent → safe Goqu SQL queries |
+| Controller | `controllers/api/v1/ai_controller.go` | `/ai/query` endpoint (authenticated) |
+| Middleware | `middlewares/ai_rate_limit.go` | Rate limiting for AI queries |
+
+**Query Flow:**
+1. User sends: *"How many leaves does Emily have left?"*
+2. Go backend sanitizes input (strip SQL injection attempts, validate company context)
+3. Sends to Ollama with system prompt:
+   ```
+   You are an HR data assistant. Given a natural language query, return ONLY a JSON object with:
+   - "table": the database table to query
+   - "columns": columns to SELECT
+   - "conditions": WHERE clause conditions
+   - "explanation": human-readable explanation
+   NEVER return raw SQL. NEVER access data outside the given company_id.
+   ```
+4. LLM returns structured intent → Go validates against allowed tables/columns whitelist
+5. Go builds safe Goqu query → executes → returns results with LLM's natural language explanation
+6. Response streamed to Flutter via Server-Sent Events (SSE)
+
+**Security Guardrails:**
+- Whitelist of allowed tables: `employees`, `leave_balances`, `attendance_summaries`, `tasks`, `departments`
+- No write operations — read-only SELECT queries
+- Company ID enforced from JWT — cross-company queries impossible
+- Rate limited: 10 queries per minute per user
+- Query logging for audit trail
+
+#### Frontend (`frontend/lib/features/ai_assistant/`)
+
+| Layer | File | Description |
+|-------|------|-------------|
+| Data | `data/repositories/ai_repository.dart` | SSE stream connection to `/ai/query` |
+| Presentation | `presentation/providers/ai_provider.dart` | Riverpod provider for chat state |
+| Presentation | `presentation/screens/ai_chat_screen.dart` | Chat interface with streaming responses |
+| Presentation | `presentation/widgets/ai_message_bubble.dart` | Message bubble with data tables |
+| Presentation | `presentation/widgets/ai_suggestion_chips.dart` | Quick suggestion chips |
+
+**Key Packages:**
+- `http: ^1.1.0` — SSE streaming support
+- `markdown: ^7.2.0` — Render LLM responses with formatting
+- `flutter_markdown: ^0.7.0` — Markdown widget for chat bubbles
+
+---
+
+### 5.2 Anti-Fraud Biometric Attendance (Facial Recognition)
+
+Replaces expensive biometric hardware scanners and prevents "buddy punching" (one employee clocking in for another).
+
+#### Architecture
+
+- **Infrastructure:** **Exadel CompreFace** (open-source facial recognition) running in a Podman network alongside the Go backend and PostgreSQL.
+- **Backend Integration:** When an employee attempts a punch-in via Flutter, the front-facing camera captures a frame. The Go backend receives the payload and proxies it to the CompreFace container to verify the face against the employee's registered profile picture stored in MinIO.
+- **Execution:** Rejects the punch-in at the `attendance_service` layer if the confidence score is below the strict threshold (default: 85%).
+
+#### Infrastructure (`compose.biometric.yml`)
+
+```yaml
+services:
+  compreface-postgres-db:
+    image: docker.io/library/postgres:15-alpine
+    container_name: compreface-db
+    environment:
+      POSTGRES_DB: compreface
+      POSTGRES_USER: compreface
+      POSTGRES_PASSWORD: compreface_secret
+    volumes:
+      - compreface_db:/var/lib/postgresql/data
+
+  compreface-api:
+    image: docker.io/exadel/compreface-api:1.2.0
+    container_name: compreface-api
+    depends_on:
+      - compreface-postgres-db
+    environment:
+      POSTGRES_HOST: compreface-postgres-db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: compreface
+      POSTGRES_USER: compreface
+      POSTGRES_PASSWORD: compreface_secret
+      EXTERNAL_PROTOCOL: http
+      EXTERNAL_PORT: 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  compreface-ui:
+    image: docker.io/exadel/compreface-ui:1.2.0
+    container_name: compreface-ui
+    depends_on:
+      - compreface-api
+    ports:
+      - "127.0.0.1:8081:80"
+
+volumes:
+  compreface_db:
+```
+
+#### Backend (`backend/`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| Service | `services/biometric_service.go` | CompreFace API client, face verification |
+| Service | `services/face_registration.go` | Register employee face from profile photo |
+| Controller | `controllers/api/v1/biometric_controller.go` | Face registration, verification endpoints |
+| Integration | `services/attendance_service.go` | Modified punch-in to include biometric check |
+| Migration | `database/migrations/XXX_add_biometric_config.up.sql` | `biometric_config` table |
+
+**Punch-In Flow with Biometrics:**
+1. Employee taps "Punch In" in Flutter app
+2. Front camera captures frame → compressed to JPEG → sent to `POST /attendance/punch-in-biometric`
+3. Go backend:
+   a. Extracts employee ID from JWT
+   b. Fetches employee's face_id from CompreFace
+   c. Sends captured image to CompreFace `/api/v1/recognition/recognize`
+   d. CompreFace returns: `{"subject": "employee_123", "confidence": 0.92}`
+   e. If confidence >= threshold (85%): proceed with attendance punch-in
+   f. If confidence < threshold: reject with `BiometricVerificationFailed` error
+4. Response returned to Flutter: success or retry with guidance
+
+**Face Registration Flow:**
+1. Admin/employee uploads profile photo → stored in MinIO
+2. Go backend sends photo to CompreFace `/api/v1/faces` → receives `face_id`
+3. `face_id` stored in `employees.face_id` column
+4. CompreFace trains model on registered faces
+
+**Table Schema Addition:**
+```sql
+ALTER TABLE employees ADD COLUMN face_id TEXT;
+ALTER TABLE employees ADD COLUMN face_registered_at TEXT;
+
+CREATE TABLE biometric_config (
+    id TEXT PRIMARY KEY,
+    company_id TEXT NOT NULL REFERENCES companies(id),
+    enabled BOOLEAN NOT NULL DEFAULT false,
+    confidence_threshold DECIMAL(5,2) NOT NULL DEFAULT 85.00,
+    allow_fallback BOOLEAN NOT NULL DEFAULT true,
+    created_at TEXT NOT NULL DEFAULT NOW(),
+    updated_at TEXT NOT NULL DEFAULT NOW()
+);
+```
+
+#### Frontend (`frontend/lib/features/biometric/`)
+
+| Layer | File | Description |
+|-------|------|-------------|
+| Data | `data/repositories/biometric_repository.dart` | API calls for face registration/verification |
+| Data | `data/services/camera_service.dart` | Camera capture, image compression |
+| Presentation | `presentation/providers/biometric_provider.dart` | Riverpod provider for biometric state |
+| Presentation | `presentation/screens/face_registration_screen.dart` | Guided face capture for enrollment |
+| Presentation | `presentation/screens/biometric_punch_screen.dart` | Camera view for punch-in verification |
+| Presentation | `presentation/widgets/camera_overlay.dart` | Face detection overlay with guide frame |
+
+**Key Packages:**
+- `camera: ^0.10.0` — Front camera access
+- `image: ^4.1.0` — Image compression before upload
+- `permission_handler: ^11.0.0` — Camera permission
+
+**Fallback Strategy:**
+- If CompreFace is down and `allow_fallback = true`: allow punch-in with warning log
+- If `allow_fallback = false`: show "Biometric system unavailable" error
+- All fallback punches flagged for admin review
+
+---
+
 ## 🐳 Infrastructure (Podman)
 
 ### Container Runtime
@@ -1332,5 +1830,17 @@ make web-test     # Flutter tests
 
 ---
 
+## 📜 Session Changelog
+
+### 2026-04-12
+- MCP setup for OpenCode (git MCP configured)
+- Session management rules added to AGENTS.md
+- Created detailed CONTRIBUTING.md with contributor guidelines
+- Updated README.md with improved human readability and technical context
+- Created GitHub PR for merge: https://github.com/prit-007/temp-emp/pull/1
+- Updated README.md feature matrix (removed duplicate section)
+
+---
+
 _This file consolidates all project documentation._
-_Last Updated: 2026-04-05_
+_Last Updated: 2026-04-12_
