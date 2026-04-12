@@ -53,6 +53,7 @@ linters:
           - noctx
           - unparam
           - bodyclose
+          - goimports
 
 formatters:
   enable:
