@@ -1,632 +1,362 @@
-# Contributing to EmployeePro
+# 🤝 Contribute to EmployeePro
 
-> *"Every great software was once a conversation between developers who cared enough to collaborate."*
+<div align="center">
 
-Thank you for your interest in contributing to **EmployeePro** — an open-source, production-grade Employee Management System (ERP) built with Go and Flutter. This document will guide you through everything you need to know to start contributing.
+![Contribute Banner](https://img.shields.io/badge/Join-the-Revolution-blue?style=for-the-badge&logo=people)
 
-[![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go)](https://go.dev/)
-[![Flutter](https://img.shields.io/badge/Flutter-3.24+-02569B?logo=flutter)](https://flutter.dev/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791?logo=postgresql)](https://www.postgresql.org/)
-[![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Discord](https://img.shields.io/badge/Join-Discord-5865F2?logo=discord)](https://discord.gg/)
-[![GitHub contributors](https://img.shields.io/github/contributors/prit-007/ems-flutter)](https://github.com/prit-007/ems-flutter/graphs/contributors)
+### Building the Future of Workforce Management, Together
 
----
+[![GitHub contributors](https://img.shields.io/github/contributors/prit-007/ems-flutter?style=flat-square)](https://github.com/prit-007/ems-flutter/graphs/contributors)
+[![GitHub stars](https://img.shields.io/github/stars/prit-007/ems-flutter?style=flat-square)](https://github.com/prit-007/ems-flutter/stargazers)
+[![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go&style=flat-square)](https://go.dev/)
+[![Flutter](https://img.shields.io/badge/Flutter-3.24+-02569B?logo=flutter&style=flat-square)](https://flutter.dev/)
 
-## 1. Vision & Motivation
-
-### Why EmployeePro Exists
-
-Most employee management systems are either:
-- ❌ **Expensive** — Enterprise ERPs cost $50+ per employee/month
-- ❌ **Inflexible** — Built for specific industries with no customization
-- ❌ **Closed-source** — No control over your own data
-- ❌ **Complex** — Overwhelming for small teams
-
-**EmployeePro** solves these problems:
-
-| Problem We Solve | How We Solve It |
-|-----------------|-----------------|
-| **High Cost** | 100% free, open-source, self-hosted |
-| **Industry Lock-in** | Pre-configured for 8 industries + full customization |
-| **Data Privacy** | Self-host with complete data ownership |
-| **Complexity** | Simple onboarding wizard in 4 steps |
-
-### Our Vision
-
-> **"Make workforce management accessible to every organization — from a 15-person startup to a 1500+ enterprise."**
-
-We believe that:
-- 🌍 **Every organization deserves powerful tools** — regardless of budget
-- 🔓 **Open source is the future** — transparency builds trust
-- 🤝 **Community powers innovation** — together we build better
+</div>
 
 ---
 
-## 2. Why Contribute?
+## 🎯 Why Contribute?
 
-### Attraction Factors
+### The Problem We're Solving
 
-#### 🧠 Learn & Grow
-- **Real-world architecture** — See how a production ERP is built
-- **Full-stack experience** — Backend (Go) + Frontend (Flutter)
-- **Industry patterns** — RBAC, WebSocket, Geofencing, Payroll
-- **Best practices** — TDD, clean architecture, REST + WebSocket
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                 THE HR SOFTWARE CRISIS                             │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  💸 Enterprise ERPs cost $50-200+ per employee/month               │
+│                                                                     │
+│  📊 For a 500-person company: $30,000 - $120,000 PER YEAR!        │
+│                                                                     │
+│  🔒 Your data is locked in their servers                           │
+│                                                                     │
+│  🏢 One-size-fits-all solutions don't fit anyone                 │
+│                                                                     │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│              💡 EMPLOYEEPRO CHANGES THE GAME                        │
+│                                                                     │
+│  ✅ 100% FREE - No per-employee pricing                            │
+│  ✅ YOU own your data - Self-host anywhere                        │
+│  ✅ 8 industries pre-configured                                   │
+│  ✅ Open source - Full customization                               │
+│  ✅ Production-ready - 80+ tests, RBAC, real-time                │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
 
-#### 💼 Build Your Portfolio
-- **Visible work** — Your contributions are publicly credited
-- **Interview-ready** — Demonstrate full-stack capability
-- **Code that matters** — Used by real organizations
-- **Clean codebase** — Learn from well-documented code
+### Why You Should Join Us
 
-#### 🤝 Join a Community
-- **Welcoming contributors** — All skill levels welcome
-- **Collaborative decisions** — Open discussions on features
-- **Mentorship** — Get guidance from experienced devs
-- **Networking** — Connect with developers worldwide
-
-#### 🌟 Make an Impact
-- **Solve real problems** — Organizations use this daily
-- **Shape the product** — Your ideas influence the roadmap
-- **Help small teams** — Empower organizations with limited budgets
-- **Leave a legacy** — Be part of something bigger
+| Benefit | What You Get |
+|--------|--------------|
+| 🧠 **Learn Real Architecture** | Production ERP patterns, full-stack Go + Flutter |
+| 💼 **Build Your Portfolio** | Visible contributions, interview-ready code |
+| 🤝 **Join a Community** | Welcoming developers, mentorship, networking |
+| 🌟 **Make Real Impact** | Code used by real organizations daily |
+| 📈 **Grow Your Skills** | RBAC, WebSocket, Geofencing, Payroll, TDD |
 
 ---
 
-## 3. Getting Started
+## 🗺️ The Game Plan
 
-### Fork the Repository
+### Development Roadmap
 
-1. Visit [EmployeePro Repository](https://github.com/prit-007/ems-flutter)
-2. Click the **Fork** button (top-right)
-3. Select your GitHub account as the destination
-4. Wait for the fork to complete
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                     🚀 EMPLOYEEPRO ROADMAP                          │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  ✅ PHASE 1: FOUNDATION (Complete)                                 │
+│  ────────────────────────────────────────────                      │
+│  • Multi-company architecture with data isolation                 │
+│  • Employee management & bulk import                               │
+│  • Attendance & shift management                                   │
+│  • Leave & overtime tracking                                       │
+│  • Task & project management                                       │
+│  • Payroll ledger                                                 │
+│  • Reports & analytics                                             │
+│                                                                     │
+│  ✅ PHASE 2: REAL-TIME LOCATION (Complete)                        │
+│  ────────────────────────────────────────────                      │
+│  • GPS tracking with background service                            │
+│  • Geofence validation (Haversine algorithm)                     │
+│  • WebSocket real-time streaming                                  │
+│  • Work-from-home detection                                        │
+│  • 80+ backend tests passing                                      │
+│                                                                     │
+│  ✅ PHASE 3: UI/UX REVOLUTION (Complete)                          │
+│  ────────────────────────────────────────────                      │
+│  • Material 3 design system                                        │
+│  • 7 reusable UI components                                       │
+│  • Skeleton loaders for all screens                                │
+│  • Global error handling                                          │
+│  • Page animations                                                 │
+│                                                                     │
+│  🔜 PHASE 4: X-FACTOR FEATURES (Upcoming)                        │
+│  ────────────────────────────────────────────                      │
+│  📱 Push notifications                                            │
+│  📴 Offline mode with Drift                                        │
+│  🌐 Multi-language support (i18n)                                 │
+│  📊 Advanced analytics & AI insights                              │
+│  💬 Internal team chat                                            │
+│  📄 Document management                                            │
+│  🔗 Webhooks & integrations                                        │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
 
-### Clone Your Fork
+---
+
+## 🛠️ How to Contribute
+
+### What You Can Build
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                     🎯 CONTRIBUTION AREAS                           │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│  🐛 BUG FIXES                                                      │
+│  ─────────────                                                     │
+│  Find issues, reproduce bugs, submit fixes                         │
+│  • Search existing issues                                         │
+│  • Create minimal reproduction                                     │
+│  • Write tests to prevent regression                               │
+│                                                                     │
+│  ✨ NEW FEATURES                                                   │
+│  ─────────────                                                     │
+│  Add functionality to the ERP                                     │
+│  • Propose in Issues                                              │
+│  • Design architecture                                            │
+│  • Build incrementally                                            │
+│                                                                     │
+│  📖 DOCUMENTATION                                                  │
+│  ─────────────                                                     │
+│  Make it easier for others                                        │
+│  • Fix typos                                                       │
+│  • Improve examples                                                │
+│  • Add missing docs                                               │
+│                                                                     │
+│  🧪 TESTING                                                       │
+│  ─────────────                                                     │
+│  Improve coverage and reliability                                 │
+│  • Unit tests                                                      │
+│  • Integration tests                                               │
+│  • E2E tests                                                       │
+│                                                                     │
+│  🎨 UI/UX                                                         │
+│  ─────────────                                                     │
+│  Make it beautiful                                                │
+│  • Design improvements                                             │
+│  • Accessibility                                                   │
+│  • Animations                                                      │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 🚀 Quick Start Guide
+
+### Step 1: Fork & Clone
 
 ```bash
-# Clone your forked repository
+# Fork on GitHub, then clone your fork
 git clone https://github.com/YOUR_USERNAME/ems-flutter.git
-
-# Navigate to the project
 cd ems-flutter
 
-# Add the original repository as upstream
+# Add upstream for syncing
 git remote add upstream https://github.com/prit-007/ems-flutter.git
-
-# Verify the remotes
-git remote -v
 ```
 
-### Keep Your Fork Updated
+### Step 2: Environment Setup
 
 ```bash
-# Fetch the latest from upstream
-git fetch upstream
-
-# Merge the latest main branch
-git checkout main
-git merge upstream/main
-
-# Push to your remote
-git push origin main
-```
-
----
-
-## 4. Development Setup
-
-### System Requirements
-
-| Component | Minimum | Recommended |
-|-----------|---------|-------------|
-| **Go** | 1.21+ | 1.22+ |
-| **Flutter** | 3.24+ | 3.41+ |
-| **PostgreSQL** | 15+ | 16+ |
-| **Redis** | 6.0+ | 7.0+ |
-| **Node.js** | 18+ | 20+ (for tooling) |
-| **OS** | macOS, Linux, Windows WSL | macOS, Linux |
-
----
-
-### Backend Setup (Go)
-
-#### 1. Navigate to Backend
-
-```bash
+# ─────────────────────────────────────────────────────────────────
+# BACKEND SETUP
+# ─────────────────────────────────────────────────────────────────
 cd backend
-```
 
-#### 2. Install Dependencies
-
-```bash
-go mod download
-```
-
-#### 3. Configure Environment
-
-```bash
-# Copy the example environment file
+# Copy environment config
 cp .env.example .env
-```
 
-Edit `.env` with your database credentials:
+# Edit .env with your credentials:
+# DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
+# REDIS_HOST, REDIS_PORT
+# JWT_SECRET
 
-```bash
-# Database Configuration
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=postgres
-DB_PASSWORD=your_password
-DB_NAME=employee_pro
-DB_SSL_MODE=disable
+# Install dependencies
+go mod download
 
-# Redis Configuration
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
-# JWT Configuration
-JWT_SECRET=your-super-secret-key-change-in-production
-JWT_EXPIRY=24h
-
-# Server Configuration
-PORT=8080
-ENVIRONMENT=development
-```
-
-#### 4. Run Migrations
-
-```bash
-# Apply migrations (using Makefile)
+# Run migrations
 make migrate-up
 
-# Or run migrations directly
-go run main.go migrate up
-```
-
-#### 5. Start the Backend
-
-```bash
-# Run with hot reload (using air)
-air
-
-# Or run directly
+# Start the API server
 go run main.go api
-```
+# → Server runs on http://localhost:8080
 
-The backend will start on `http://localhost:8080`.
 
----
+# ─────────────────────────────────────────────────────────────────
+# FRONTEND SETUP  
+# ─────────────────────────────────────────────────────────────────
+cd ../frontend
 
-### Frontend Setup (Flutter)
-
-#### 1. Navigate to Frontend
-
-```bash
-cd frontend
-```
-
-#### 2. Install Dependencies
-
-```bash
+# Install dependencies
 flutter pub get
-```
 
-#### 3. Run the Application
-
-```bash
-# Run on connected device/emulator
+# Run the app
 flutter run
-
-# Run with specific device
-flutter devices
-flutter run -d <device-id>
 ```
 
----
-
-### Database Setup (Podman)
-
-The project uses **Podman** as a Docker-compatible drop-in replacement. Use Podman compose for local services:
+### Step 3: Make Your Magic
 
 ```bash
-# Start PostgreSQL and Redis using Podman
-podman-compose up -d
+# Create a feature branch
+git checkout -b feature/your-awesome-feature
 
-# Or using podman compose directly
-podman compose -f compose.yaml up -d
+# Make changes, add tests
+# ...
 
-# Start individually with podman
-podman run -d \
-  --name employee-pro-db \
-  -e POSTGRES_PASSWORD=your_password \
-  -e POSTGRES_DB=employee_pro \
-  -p 5432:5432 \
-  postgres:15
+# Commit with conventional commits
+git commit -m "feat(location): add geofence validation"
 
-podman run -d \
-  --name employee-pro-redis \
-  -p 6379:6379 \
-  redis:7
-```
-
-### Key Configuration Files
-
-| File | Purpose |
-|------|---------|
-| `.air.toml` | Hot reload for Go development |
-| `.golangci.yaml` | Linting configuration |
-| `.mockery.yaml` | Auto-mock generation for interfaces |
-| `compose.yaml` | Podman compose for dev environment |
-| `compose.prod.yml` | Production orchestration |
-
----
-
-### VS Code Recommended Extensions
-
-```
-# Backend (Go)
-golang.go
-go-docb
-gotests
-
-# Frontend (Flutter)
-dart-code.flutter
-dart-code.dart-code
-
-# General
-editorconfig.editorconfig
-github.copilot
+# Push and create PR
+git push origin feature/your-awesome-feature
 ```
 
 ---
 
-## 5. Contribution Types
+## 🏗️ Architecture Pattern (Follow This!)
 
-We welcome various types of contributions. Here's how you can help:
-
-### 🐛 Bug Fixes
-
-1. **Search existing issues** — Someone might have reported it
-2. **Create a reproduction** — Minimal code to reproduce the bug
-3. **Write a test** — Prevent regression
-4. **Submit a PR** — With clear description
-
-```go
-// Example: Bug fix in Go
-func TestAttendanceService_PunchIn_Timezone(t *testing.T) {
-    // Arrange
-    service := NewAttendanceService(repo, now)
-    
-    // Act
-    result, err := service.PunchIn(ctx, userID, &Location{
-        Lat: 40.7128,
-        Lng: -74.0060,
-    })
-    
-    // Assert
-    assert.NoError(t, err)
-    assert.NotNil(t, result.PunchInTime)
-}
-```
-
-### ✨ New Features
-
-1. **Open a discussion** — Propose your idea in Issues
-2. **Wait for feedback** — Ensure alignment with vision
-3. **Design the implementation** — Architecture document
-4. **Build incrementally** — Small PRs are easier to review
-
-### 📚 Documentation
-
-- **Fix typos** — Quick win!
-- **Improve examples** — Make them clearer
-- **Add missing docs** — All APIs should be documented
-- ** Translate** — Make it accessible globally
-
-### 🧪 Testing
-
-- **Write unit tests** — For new functionality
-- **Add integration tests** — For critical flows
-- **Improve coverage** — Focus on business logic
-
-### 🎨 UI Improvements
-
-- **Enhance UX** — Make it more intuitive
-- **Improve accessibility** — Support screen readers
-- **Responsive design** — Work on all screen sizes
-- **Theming** — Support light/dark modes
-
----
-
-## 6. Architecture Pattern
-
-The backend follows the **Improwised/golang-api** boilerplate with a strict layered architecture. All new features must follow this chain:
+The backend follows a strict layered architecture. **All new features MUST follow this chain:**
 
 ```
-models/XxxModel     →  Database queries using goqu (NOT GORM)
-services/XxxService →  Business logic
-controllers/api/v1/ →  HTTP handlers with JSend responses
-routes/main.go      →  Route registration
+┌─────────────────────────────────────────────────────────────────────┐
+│                  LAYERED ARCHITECTURE                              │
+├─────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│   models/XxxModel      ──▶  Database queries using goqu            │
+│         │                                                           │
+│         ▼                                                           │
+│   services/XxxService  ──▶  Business logic                        │
+│         │                                                           │
+│         ▼                                                           │
+│   controllers/api/v1/  ──▶  HTTP handlers (JSend responses)        │
+│         │                                                           │
+│         ▼                                                           │
+│   routes/main.go       ──▶  Route registration                    │
+│                                                                     │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-### Key Libraries
+### Key Technologies
 
 | Layer | Library | Purpose |
 |-------|---------|---------|
-| Query Builder | [goqu](https://github.com/doug-martin/goqu) | Type-safe SQL building (NOT GORM) |
-| JSON Response | [JSend](https://clevergo.tech/jsend) | Standardized JSON responses |
-| Message Queue | [Watermill](https://github.com/ThreeDotsLabs/watermill) | Redis Pub/Sub for async processing |
-| Test DB | [modernc.org/sqlite](https://github.com/ModernC/libsqlite3) | SQLite in-memory (no CGO) |
-| JWT | [jwt-go](https://github.com/golang-jwt/jwt) | With `company_id` claim for multi-company |
-
-### Error Handling
-
-All errors use typed errors from `pkg/errors/`:
-- `AppError` struct for application errors with codes
-- Error wrapping for stack traces
-
-### Response Format
-
-All API responses follow the **JSend** specification:
-
-```json
-{
-  "status": "success",
-  "data": { ... }
-}
-```
-
-## 7. Code Standards
-
-### Naming Conventions
-
-#### Backend (Go)
-
-| Type | Convention | Example |
-|------|------------|----------|
-| **Files** | snake_case | `attendance_service.go` |
-| **Functions** | PascalCase | `GetAttendanceByDate` |
-| **Variables** | camelCase | `punchInTime` |
-| **Constants** | PascalCase | `MaxRetryCount` |
-| **Interfaces** | PascalCase + Agent | `AttendanceRepository` |
-| **Packages** | snake_case | `models/` |
-
-#### Frontend (Flutter)
-
-| Type | Convention | Example |
-|------|------------|----------|
-| **Files** | snake_case | `attendance_service.dart` |
-| **Classes** | PascalCase | `AttendanceService` |
-| **Functions** | camelCase | `getAttendanceByDate` |
-| **Variables** | camelCase | `punchInTime` |
-| **Constants** | PascalCase | `maxRetryCount` |
-| **Private members** | _camelCase | `_internalState` |
+| **Query Builder** | [goqu](https://github.com/doug-martin/goqu) | Type-safe SQL (NOT GORM!) |
+| **JSON Response** | [JSend](https://clevergo.tech/jsend) | Standardized JSON |
+| **Message Queue** | [Watermill](https://github.com/ThreeDotsLabs/watermill) | Redis Pub/Sub |
+| **Test DB** | [modernc.org/sqlite](https://github.com/ModernC/libsqlite3) | SQLite in-memory |
+| **JWT** | [jwt-go](https://github.com/golang-jwt/jwt) | With `company_id` claim |
 
 ---
 
-### Commit Messages
+## 📋 Code Standards
 
-Follow the **Conventional Commits** standard:
+### Naming Conventions
+
+**Backend (Go)**
+
+| Type | Convention | Example |
+|------|------------|---------|
+| Files | snake_case | `attendance_service.go` |
+| Functions | PascalCase | `GetAttendanceByDate` |
+| Variables | camelCase | `punchInTime` |
+| Interfaces | PascalCase + Agent | `AttendanceRepository` |
+
+**Frontend (Flutter)**
+
+| Type | Convention | Example |
+|------|------------|---------|
+| Files | snake_case | `attendance_service.dart` |
+| Classes | PascalCase | `AttendanceService` |
+| Functions | camelCase | `getAttendanceByDate` |
+| Private | _camelCase | `_internalState` |
+
+### Commit Message Format
 
 ```
 <type>(<scope>): <description>
 
-[optional body]
-
-[optional footer]
+Types: feat, fix, docs, style, refactor, test, chore
 ```
 
-#### Types
-
-| Type | Description |
-|------|-------------|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `docs` | Documentation |
-| `style` | Formatting |
-| `refactor` | Code restructuring |
-| `test` | Tests |
-| `chore` | Maintenance |
-
-#### Examples
-
+**Examples:**
 ```
 feat(attendance): add punch-out functionality
-
-fix(location): resolve timezone offset issue
-
+fix(location): resolve timezone offset issue  
 docs(readme): update installation instructions
-
 refactor(auth): simplify JWT validation middleware
 ```
 
 ---
 
-### Code Review Guidelines
+## 🧪 Before Submitting
 
-#### For Reviewers
+```bash
+# ─────────────────────────────────────────────────────────────────
+# BACKEND CHECKS
+# ─────────────────────────────────────────────────────────────────
+cd backend
 
-- ✅ **Be constructive** — Offer solutions, not just criticism
-- ✅ **Be specific** — Point to exact lines
-- ✅ **Be timely** — Review within 48 hours
-- ✅ **Test changes** — Verify before approving
+# Run tests
+go test ./... -v -count=1
 
-#### For Contributors
+# Format code
+go fmt ./...
 
-- ✅ **Keep PRs small** — Under 400 lines preferred
-- ✅ **Respond to feedback** — Address all comments
-- ✅ **Be patient** — Multiple iterations are normal
-- ✅ **Ask questions** — If unclear, ask
+# Run linter
+go vet ./...
 
----
 
-## 8. Pull Request Process
+# ─────────────────────────────────────────────────────────────────
+# FRONTEND CHECKS
+# ─────────────────────────────────────────────────────────────────
+cd ../frontend
 
-### Before Submitting
+# Analyze code
+flutter analyze
 
-1. **Ensure tests pass**
-   ```bash
-   # Backend
-   cd backend
-   go test ./... -v -count=1
-   
-   # Frontend
-   cd frontend
-   flutter analyze
-   flutter test
-   ```
-
-2. **Check code formatting**
-   ```bash
-   # Backend
-   cd backend
-   go fmt ./...
-   go vet ./...
-   
-   # Frontend
-   cd frontend
-   flutter format .
-   dart analyze .
-   ```
-
-3. **Update documentation** — If needed
-4. **Test locally** — Ensure everything works
-
----
-
-### Creating a PR
-
-1. **Create a feature branch**
-   ```bash
-   git checkout -b feature/my-awesome-feature
-   # or
-   git checkout -b fix/bug-description
-   ```
-
-2. **Make your changes**
-   ```bash
-   git add .
-   git commit -m "feat(scope): description"
-   ```
-
-3. **Push to your fork**
-   ```bash
-   git push origin feature/my-awesome-feature
-   ```
-
-4. **Open a Pull Request**
-   - Navigate to the original repository
-   - Click "Compare & pull request"
-   - Fill in the template
-
----
-
-### PR Template
-
-```markdown
-## Description
-[Description of what this PR does]
-
-## Type of Change
-- [ ] Bug fix (non-breaking change)
-- [ ] New feature (non-breaking change)
-- [ ] Breaking change (requires a major version bump)
-- [ ] Documentation update
-
-## Testing
-[How is this tested?]
-
-## Screenshots
-[If applicable - UI changes]
-
-## Checklist
-- [ ] My code follows the project's style guidelines
-- [ ] I have performed self-review
-- [ ] I have commented complex code
-- [ ] I have added tests that prove my fix works
-- [ ] New and existing tests pass locally
+# Run tests
+flutter test
 ```
 
 ---
 
-### Review Process
+## 📞 Get Help
 
-```
-┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────┐
-│  Submit PR  │───▶│  Reviewer   │───▶│  Required  │───▶│   Merge!   │
-│             │    │  Assigned   │    │  Changes   │    │           │
-└─────────────┘    └─────────────┘    └─────────────┘    └─────────────┘
-                                               │
-                                               ▼
-                                        ┌─────────────┐
-                                        │   Approved  │
-                                        │             │
-                                        └─────────────┘
-```
+### Community Channels
 
-- **Initial review** — 48-72 hours
-- **Address feedback** — Within 1 week
-- **Final approval** — 1-2 approvals required
-- **Merge** — By maintainer
-
----
-
-## 9. Communication
+| Channel | Purpose | Response |
+|---------|---------|----------|
+| 🐛 GitHub Issues | Bug reports | 24-48 hours |
+| 💡 GitHub Discussions | Ideas & Q&A | 48-72 hours |
+| 📧 Email | Direct contact | Within 48 hours |
 
 ### Code of Conduct
 
-We are committed to a **harassment-free** experience for everyone.
+We are committed to a **harassment-free** experience:
 
-#### Expected Behavior
-
-- ✅ **Be respectful** — Treat all community members with respect
-- ✅ **Be inclusive** — Welcome newcomers and diverse perspectives
-- ✅ **Be constructive** — Offer helpful feedback
-- ✅ **Be patient** — Remember that everyone learns
-
-#### Unacceptable Behavior
-
-- ❌ **Harassment** — Any form of unwelcome attention
-- ❌ **Discrimination** — Based on identity, belief, or background
-- ❌ **Personal attacks** — Ad hominem remarks
-- ❌ **Spam** — Unsolicited promotion
-
-#### Reporting
-
-If you experience or witness harassment:
-- 📧 **Email**: pritvasani2@gmail.com
-- 🐛 **Open an Issue**: Use the "Safe Community" label
+- ✅ **Be respectful** - Treat everyone with respect
+- ✅ **Be inclusive** - Welcome newcomers
+- ✅ **Be constructive** - Offer helpful feedback
+- ✅ **Be patient** - Everyone learns
 
 ---
 
-### Community Guidelines
+## 🏆 Recognition
 
-| Channel | Purpose | Response Time |
-|---------|---------|----------------|
-| GitHub Issues | Bug reports, feature requests | 24-48 hours |
-| GitHub Discussions | Q&A, ideas | 48-72 hours |
-| Discord | Real-time chat | Varies |
-
----
-
-## 10. Recognition
-
-### Contributor Recognition
-
-Every contributor deserves to be celebrated!
-
-#### Ways We Recognize Contributors
-
-| Type | Description |
-|------|-------------|
-| **GitHub Contributors** | Listed on the repository page |
-| **README Attribution** | Featured contributors in README |
-| **Release Notes** | Credit in every release |
-| **Social Media** | Shoutouts on LinkedIn/Twitter |
-
-#### Contributor Levels
+### Contributor Levels
 
 ```
 🌱 First PR     ───  First contribution
@@ -635,121 +365,46 @@ Every contributor deserves to be celebrated!
 ⭐ Maintainer  ───  Ongoing project support
 ```
 
+### How We Recognize Contributors
+
+| Recognition | Description |
+|-------------|-------------|
+| GitHub Contributors | Listed on repo page |
+| README Attribution | Featured in releases |
+| Social Media | Shoutouts on LinkedIn |
+
 ---
 
-## 11. Contact Info
+## 📱 Connect With Us
 
-### Get in Touch
+<div align="center">
 
-We're here to help! Reach out through any of these channels:
-
-| Channel | Link |
-|---------|------|
+| Platform | Link |
+|----------|------|
 | 📧 **Email** | [pritvasani2@gmail.com](mailto:pritvasani2@gmail.com) |
-| 💼 **LinkedIn** | [https://www.linkedin.com/in/prit-vasani007/](https://www.linkedin.com/in/prit-vasani007/) |
-| 🐙 **GitHub** | [https://github.com/prit-007](https://github.com/prit-007) |
+| 💼 **LinkedIn** | [prit-vasani-007](https://www.linkedin.com/in/prit-vasani-007/) |
+| 🐙 **GitHub** | [prit-007](https://github.com/prit-007) |
+
+</div>
 
 ---
 
-## 12. Quick Reference
+## ⭐ Ready to Join?
 
-### Podman Commands
+<div align="center">
 
-```bash
-# Start services
-podman-compose up -d
-
-# Stop services
-podman-compose down
-
-# View logs
-podman-compose logs -f
-```
-
-### Makefile Targets (Backend)
-
-```bash
-cd backend
-make migrate-up       # Run migrations
-make migrate-down     # Rollback migrations
-make generate         # Generate mocks
-make lint             # Run linter
-make test             # Run tests
-```
-
-### Useful Commands
-
-```bash
-# Backend
-cd backend
-go run main.go api              # Start API server
-go run main.go migrate up       # Run migrations
-go run main.go migrate down     # Rollback migrations
-go test ./... -v -count=1      # Run tests
-air                            # Hot reload
-
-# Frontend
-cd frontend
-flutter pub get                # Install dependencies
-flutter run                    # Run app
-flutter analyze                # Lint code
-flutter test                   # Run tests
-```
-
-### Project Structure
-
-```
-ems-flutter/
-├── backend/                    # Go Fiber API (Improwised/golang-api boilerplate)
-│   ├── cli/                  # Cobra commands: api, migrate, worker, dead-letter-queue
-│   ├── config/               # envconfig-based configuration
-│   ├── controllers/api/v1/  # HTTP handlers (JSend responses)
-│   ├── database/migrations/  # SQL migrations
-│   ├── middlewares/         # Auth, RBAC, error handling
-│   ├── models/              # Data models with goqu queries
-│   ├── pkg/                 # Shared: jwt, errors, watermill, events
-│   ├── routes/              # Route registration (main.go)
-│   ├── services/            # Business logic (XxxService)
-│   ├── testutil/            # SQLite in-memory test helpers
-│   ├── utils/               # Utilities
-│   ├── app.go               # Application bootstrap
-│   ├── main.go              # Entry point
-│   ├── Makefile            # Build targets
-│   ├── Dockerfile          # Production image
-│   ├── Dockerfile.dev     # Development image
-│   ├── .air.toml          # Hot reload config
-│   ├── .golangci.yaml     # Linter config
-│   └── .mockery.yaml     # Mock generation config
-├── frontend/                  # Flutter app
-│   ├── lib/
-│   │   ├── core/         
-│   │   │   ├── api/      # API client
-│   │   │   ├── theme/    # Material 3 theme
-│   │   │   ├── widgets/  # Reusable widgets
-│   │   │   ├── errors/   # Typed errors
-│   │   │   └── services/ # Services
-│   │   ├── features/    # Feature modules
-│   │   │   ├── admin/
-│   │   │   ├── auth/
-│   │   │   ├── attendance/
-│   │   │   ├── calendar/
-│   │   │   └── ...
-│   │   └── main.dart
-├── compose.yaml              # Root Podman compose
-├── compose.prod.yml        # Production compose
-├── Makefile               # Root-level targets
-└── CONTRIBUTING.md       # This file!
-```
-
----
-
-## Thank You! ❤️
-
-Every contribution — whether code, documentation, or feedback — makes EmployeePro better. We're excited to build something meaningful together.
+### Let's build the future of workforce management, together.
 
 > *"The best way to predict the future is to create it."* — Peter Drucker
 
-**Let's create the future of workforce management, together.**
+**⭐ Star the repo** | **🍴 Fork it** | **💻 Start contributing!**
 
-[![GitHub stars](https://img.shields.io/github/stars/prit-007/ems-flutter?style=social)](https://github.com/prit-007/ems-flutter)
-[![GitHub forks](https://img.shields.io/github/forks/prit-007/ems-flutter?style=social)](https://github.com/prit-007/ems-flutter)
+</div>
+
+---
+
+<div align="center">
+
+Made with ❤️ by [Prit Vasani](https://github.com/prit-007)
+
+</div>
