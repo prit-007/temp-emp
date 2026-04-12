@@ -50,15 +50,16 @@ func (svc *LeaveService) CreateLeaveRequest(ctx context.Context, employeeID, lea
 		return models.LeaveRequest{}, fmt.Errorf("could not fetch leave balance: %w", err)
 	}
 
-	if balance.Available < daysRequested {
-		return models.LeaveRequest{}, fmt.Errorf("insufficient leave balance: requested %.2f, available %.2f", daysRequested, balance.Available)
+	available := balance.TotalAvailable - balance.Used - balance.Pending
+	if available < daysRequested {
+		return models.LeaveRequest{}, fmt.Errorf("insufficient leave balance: requested %.2f, available %.2f", daysRequested, available)
 	}
 
 	request := models.LeaveRequest{
 		EmployeeID:    employeeID,
 		LeaveTypeID:   leaveTypeID,
-		StartDate:     startDate,
-		EndDate:       endDate,
+		StartDate:     startDate.Format("2006-01-02"),
+		EndDate:       endDate.Format("2006-01-02"),
 		DaysRequested: daysRequested,
 		Reason:        reason,
 		AttachmentURL: attachmentURL,
@@ -111,7 +112,8 @@ func (svc *LeaveService) ApproveLeaveRequest(ctx context.Context, requestID, app
 		return fmt.Errorf("failed to approve leave request: %w", err)
 	}
 
-	year := request.StartDate.Year()
+	startDate, _ := time.Parse("2006-01-02", request.StartDate)
+	year := startDate.Year()
 	err = svc.leaveModel.UpdateLeaveBalanceAfterApproval(request.EmployeeID, request.LeaveTypeID, request.DaysRequested, year, companyID)
 	if err != nil {
 		return fmt.Errorf("failed to update leave balance after approval: %w", err)
@@ -141,7 +143,8 @@ func (svc *LeaveService) RejectLeaveRequest(ctx context.Context, requestID, appr
 		return fmt.Errorf("failed to reject leave request: %w", err)
 	}
 
-	year := request.StartDate.Year()
+	startDate, _ := time.Parse("2006-01-02", request.StartDate)
+	year := startDate.Year()
 	err = svc.leaveModel.UpdateLeaveBalanceAfterRejection(request.EmployeeID, request.LeaveTypeID, request.DaysRequested, year, companyID)
 	if err != nil {
 		return fmt.Errorf("failed to update leave balance after rejection: %w", err)
@@ -175,7 +178,8 @@ func (svc *LeaveService) CancelLeaveRequest(ctx context.Context, requestID, empl
 		return fmt.Errorf("failed to cancel leave request: %w", err)
 	}
 
-	year := request.StartDate.Year()
+	startDate, _ := time.Parse("2006-01-02", request.StartDate)
+	year := startDate.Year()
 	err = svc.leaveModel.UpdateLeaveBalanceAfterRejection(request.EmployeeID, request.LeaveTypeID, request.DaysRequested, year, companyID)
 	if err != nil {
 		return fmt.Errorf("failed to update leave balance after cancellation: %w", err)
@@ -190,7 +194,7 @@ func (svc *LeaveService) GetLeaveBalances(ctx context.Context, employeeID string
 
 func (svc *LeaveService) CreateLeaveType(ctx context.Context, leaveType models.LeaveType, companyID string) (models.LeaveType, error) {
 	leaveType.ID = xid.New().String()
-	leaveType.CreatedAt = time.Now()
+	leaveType.CreatedAt = time.Now().Format(time.RFC3339)
 
 	_, err := svc.db.Insert(models.LeaveTypesTable).Rows(goqu.Record{
 		"id":           leaveType.ID,

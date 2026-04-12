@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS leave_balances (
     total_available REAL NOT NULL,
     used REAL DEFAULT 0,
     pending REAL DEFAULT 0,
+    available REAL DEFAULT 0,
     as_of_date TEXT NOT NULL,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     company_id TEXT,
@@ -405,6 +406,26 @@ CREATE TABLE IF NOT EXISTS attendance_policies (
     rules TEXT NOT NULL,
     is_active INTEGER DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS email_queue (
+    id TEXT PRIMARY KEY,
+    company_id TEXT,
+    to_email TEXT NOT NULL,
+    to_name TEXT,
+    from_email TEXT NOT NULL,
+    from_name TEXT,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    body_html TEXT,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL DEFAULT 3,
+    scheduled_at TEXT,
+    sent_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    error_message TEXT
 );
 `
 	_, err := db.Exec(schema)

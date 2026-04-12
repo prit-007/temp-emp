@@ -19,6 +19,7 @@ type AppConfig struct {
 	Secret        string `envconfig:"JWT_SECRET"`
 	DB            DBConfig
 	MQ            MQConfig
+	SMTP          SMTPConfig
 }
 
 func GetConfig() AppConfig {

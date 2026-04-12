@@ -14,40 +14,40 @@ const LeaveBalancesTable = "leave_balances"
 const LeaveTypesTable = "leave_types"
 
 type LeaveType struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name" db:"name"`
-	AnnualLimit float64   `json:"annual_limit" db:"annual_limit"`
-	Description string    `json:"description,omitempty" db:"description"`
-	CreatedAt   time.Time `json:"created_at,omitempty" db:"created_at"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name" db:"name"`
+	AnnualLimit float64 `json:"annual_limit" db:"annual_limit"`
+	Description string  `json:"description,omitempty" db:"description"`
+	CreatedAt   string  `json:"created_at,omitempty" db:"created_at"`
 }
 
 type LeaveRequest struct {
-	ID            string     `json:"id"`
-	EmployeeID    string     `json:"employee_id" db:"employee_id"`
-	LeaveTypeID   string     `json:"leave_type_id" db:"leave_type_id"`
-	StartDate     time.Time  `json:"start_date" db:"start_date"`
-	EndDate       time.Time  `json:"end_date" db:"end_date"`
-	DaysRequested float64    `json:"days_requested" db:"days_requested"`
-	Reason        string     `json:"reason,omitempty" db:"reason"`
-	AttachmentURL string     `json:"attachment_url,omitempty" db:"attachment_url"`
-	Status        string     `json:"status" db:"status"`
-	ApprovedBy    string     `json:"approved_by,omitempty" db:"approved_by"`
-	ApprovedAt    *time.Time `json:"approved_at,omitempty" db:"approved_at"`
-	CreatedAt     time.Time  `json:"created_at,omitempty" db:"created_at"`
-	DeletedAt     *time.Time `json:"deleted_at,omitempty" db:"deleted_at"`
+	ID            string  `json:"id"`
+	EmployeeID    string  `json:"employee_id" db:"employee_id"`
+	LeaveTypeID   string  `json:"leave_type_id" db:"leave_type_id"`
+	StartDate     string  `json:"start_date" db:"start_date"`
+	EndDate       string  `json:"end_date" db:"end_date"`
+	DaysRequested float64 `json:"days_requested" db:"days_requested"`
+	Reason        string  `json:"reason,omitempty" db:"reason"`
+	AttachmentURL string  `json:"attachment_url,omitempty" db:"attachment_url"`
+	Status        string  `json:"status" db:"status"`
+	ApprovedBy    *string `json:"approved_by,omitempty" db:"approved_by"`
+	ApprovedAt    *string `json:"approved_at,omitempty" db:"approved_at"`
+	CreatedAt     string  `json:"created_at,omitempty" db:"created_at"`
+	DeletedAt     *string `json:"deleted_at,omitempty" db:"deleted_at"`
 }
 
 type LeaveBalance struct {
-	ID             string    `json:"id"`
-	EmployeeID     string    `json:"employee_id" db:"employee_id"`
-	LeaveTypeID    string    `json:"leave_type_id" db:"leave_type_id"`
-	Year           int       `json:"year" db:"year"`
-	TotalAvailable float64   `json:"total_available" db:"total_available"`
-	Used           float64   `json:"used" db:"used"`
-	Pending        float64   `json:"pending" db:"pending"`
-	Available      float64   `json:"available" db:"available"`
-	AsOfDate       time.Time `json:"as_of_date" db:"as_of_date"`
-	UpdatedAt      time.Time `json:"updated_at,omitempty" db:"updated_at"`
+	ID             string  `json:"id"`
+	EmployeeID     string  `json:"employee_id" db:"employee_id"`
+	LeaveTypeID    string  `json:"leave_type_id" db:"leave_type_id"`
+	Year           int     `json:"year" db:"year"`
+	TotalAvailable float64 `json:"total_available" db:"total_available"`
+	Used           float64 `json:"used" db:"used"`
+	Pending        float64 `json:"pending" db:"pending"`
+	Available      float64 `json:"available" db:"available"`
+	AsOfDate       string  `json:"as_of_date" db:"as_of_date"`
+	UpdatedAt      string  `json:"updated_at,omitempty" db:"updated_at"`
 }
 
 type LeaveModel struct {
@@ -79,7 +79,7 @@ func (model *LeaveModel) GetLeaveTypeByID(id string, companyID string) (LeaveTyp
 func (model *LeaveModel) CreateLeaveRequest(request LeaveRequest, companyID string) (LeaveRequest, error) {
 	request.ID = xid.New().String()
 	request.Status = "pending"
-	request.CreatedAt = time.Now()
+	request.CreatedAt = time.Now().Format(time.RFC3339)
 
 	_, err := model.db.Insert(LeaveRequestsTable).Rows(goqu.Record{
 		"id":             request.ID,
@@ -151,7 +151,7 @@ func (model *LeaveModel) GetPendingLeaveRequestsForManager(managerID string, com
 }
 
 func (model *LeaveModel) ApproveLeaveRequest(requestID, approverID string) error {
-	now := time.Now()
+	now := time.Now().Format(time.RFC3339)
 	_, err := model.db.Update(LeaveRequestsTable).Set(goqu.Record{
 		"status":      "approved",
 		"approved_by": approverID,
@@ -164,7 +164,7 @@ func (model *LeaveModel) ApproveLeaveRequest(requestID, approverID string) error
 }
 
 func (model *LeaveModel) RejectLeaveRequest(requestID, approverID string) error {
-	now := time.Now()
+	now := time.Now().Format(time.RFC3339)
 	_, err := model.db.Update(LeaveRequestsTable).Set(goqu.Record{
 		"status":      "rejected",
 		"approved_by": approverID,
@@ -177,8 +177,10 @@ func (model *LeaveModel) RejectLeaveRequest(requestID, approverID string) error 
 }
 
 func (model *LeaveModel) CancelLeaveRequest(requestID, employeeID string) error {
+	now := time.Now().Format(time.RFC3339)
 	_, err := model.db.Update(LeaveRequestsTable).Set(goqu.Record{
-		"status": "canceled",
+		"status":     "canceled",
+		"deleted_at": now,
 	}).Where(goqu.Ex{
 		"id":          requestID,
 		"employee_id": employeeID,
@@ -222,7 +224,7 @@ func (model *LeaveModel) UpdateLeaveBalanceAfterApproval(employeeID, leaveTypeID
 	_, err := model.db.Update(LeaveBalancesTable).Set(goqu.Record{
 		"used":       goqu.L("used + ?", daysUsed),
 		"pending":    goqu.L("pending - ?", daysUsed),
-		"updated_at": time.Now(),
+		"updated_at": time.Now().Format(time.RFC3339),
 	}).Where(goqu.Ex{
 		"employee_id":   employeeID,
 		"leave_type_id": leaveTypeID,
@@ -235,7 +237,7 @@ func (model *LeaveModel) UpdateLeaveBalanceAfterApproval(employeeID, leaveTypeID
 func (model *LeaveModel) UpdateLeaveBalanceAfterRejection(employeeID, leaveTypeID string, daysPending float64, year int, companyID string) error {
 	_, err := model.db.Update(LeaveBalancesTable).Set(goqu.Record{
 		"pending":    goqu.L("pending - ?", daysPending),
-		"updated_at": time.Now(),
+		"updated_at": time.Now().Format(time.RFC3339),
 	}).Where(goqu.Ex{
 		"employee_id":   employeeID,
 		"leave_type_id": leaveTypeID,
@@ -248,7 +250,7 @@ func (model *LeaveModel) UpdateLeaveBalanceAfterRejection(employeeID, leaveTypeI
 func (model *LeaveModel) UpdateLeaveBalanceAfterRequest(employeeID, leaveTypeID string, daysPending float64, year int, companyID string) error {
 	_, err := model.db.Update(LeaveBalancesTable).Set(goqu.Record{
 		"pending":    goqu.L("pending + ?", daysPending),
-		"updated_at": time.Now(),
+		"updated_at": time.Now().Format(time.RFC3339),
 	}).Where(goqu.Ex{
 		"employee_id":   employeeID,
 		"leave_type_id": leaveTypeID,
