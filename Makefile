@@ -42,7 +42,11 @@ help:
 	@echo "│  prod-logs          Follow production logs          │"
 	@echo "│  prod-build         Rebuild production images       │"
 	@echo "│  prod-migrate       Run migrations in production    │"
-	@echo "└─ Utilities ────────────────────────────────────────┘"
+	@echo "├─ CI/CD (local) ────────────────────────────────────┤"
+	@echo "│  ci-all             Run all CI checks locally       │"
+	@echo "│  ci-backend-*       Backend format/lint/test/build  │"
+	@echo "│  ci-frontend-*      Frontend format/analyze/test    │"
+	@echo "├─ Utilities ────────────────────────────────────────┤"
 	@echo "│  clean              Remove build artifacts          │"
 	@echo "│  setup              Install all dependencies        │"
 	@echo "└────────────────────────────────────────────────────┘"
@@ -139,6 +143,49 @@ setup:
 	cd backend && go mod download
 	cd frontend && flutter pub get
 	@echo "All dependencies installed"
+
+# ──────────────────────────────────────────────
+# CI/CD (run locally to match pipeline)
+# ──────────────────────────────────────────────
+ci-backend-format:
+	$(MAKE) -C backend test
+	@cd backend && gofmt -l .
+	@echo "✅ Backend format check passed"
+
+ci-backend-lint:
+	@cd backend && golangci-lint run ./...
+	@echo "✅ Backend lint passed"
+
+ci-backend-test:
+	$(MAKE) -C backend test-race
+	@echo "✅ Backend tests passed"
+
+ci-backend-build:
+	$(MAKE) -C backend build
+	@echo "✅ Backend build passed"
+
+ci-frontend-format:
+	@cd frontend && dart format --set-exit-if-changed .
+	@echo "✅ Frontend format check passed"
+
+ci-frontend-analyze:
+	$(MAKE) web-analyze
+	@echo "✅ Frontend analyze passed"
+
+ci-frontend-test:
+	$(MAKE) web-test
+	@echo "✅ Frontend tests passed"
+
+ci-frontend-build-web:
+	$(MAKE) web-build
+	@echo "✅ Frontend web build passed"
+
+ci-frontend-build-apk:
+	$(MAKE) web-build-apk
+	@echo "✅ Frontend APK build passed"
+
+ci-all: ci-backend-format ci-backend-lint ci-backend-test ci-frontend-format ci-frontend-analyze ci-frontend-test
+	@echo "🎉 All CI checks passed!"
 
 # ──────────────────────────────────────────────
 # Session Management

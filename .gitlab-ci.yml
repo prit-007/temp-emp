@@ -1,0 +1,406 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# EmployeePro — GitLab CI/CD Pipeline
+# Stages: lint → test → build
+# Backend (Go) and Frontend (Flutter) run in parallel
+# ─────────────────────────────────────────────────────────────────────────────
+
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - lint
+  - test
+  - build
+
+variables:
+  GO_VERSION: "1.25"
+  FLUTTER_VERSION: "3.41.6"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# BACKEND (Go)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Format ────────────────────────────────────────────────────────────────────
+backend:format:
+  stage: lint
+  image: golang:${GO_VERSION}-alpine
+  before_script:
+    - cd backend
+  script:
+    - |
+      echo "Checking Go formatting..."
+      UNFORMATTED=$(gofmt -l .)
+      if [ -n "$UNFORMATTED" ]; then
+        echo "The following files are not formatted:"
+        echo "$UNFORMATTED"
+        echo ""
+        echo "Run 'gofmt -w .' in backend/ to fix."
+        exit 1
+      fi
+      echo "All files formatted correctly."
+  rules:
+    - changes:
+        - backend/**/*.go
+
+# ── Lint ──────────────────────────────────────────────────────────────────────
+backend:lint:
+  stage: lint
+  image: golang:${GO_VERSION}-alpine
+  before_script:
+    - cd backend
+    - apk add --no-cache git
+    - go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+  script:
+    - golangci-lint run ./...
+  rules:
+    - changes:
+        - backend/**/*.go
+
+# ── Test ──────────────────────────────────────────────────────────────────────
+backend:test:
+  stage: test
+  image: golang:${GO_VERSION}-alpine
+  before_script:
+    - cd backend
+  script:
+    - go test -v -count=1 -race ./...
+  cache:
+    key: backend-go-mod
+    paths:
+      - backend/.cache/go-mod
+      - backend/.cache/go-build
+  variables:
+    GOMODCACHE: "$CI_PROJECT_DIR/backend/.cache/go-mod"
+    GOCACHE: "$CI_PROJECT_DIR/backend/.cache/go-build"
+  rules:
+    - changes:
+        - backend/**/*.go
+        - backend/go.mod
+        - backend/go.sum
+
+# ── Build ─────────────────────────────────────────────────────────────────────
+backend:build:
+  stage: build
+  image: golang:${GO_VERSION}-alpine
+  needs:
+    - backend:format
+    - backend:lint
+    - backend:test
+  before_script:
+    - cd backend
+    - apk add --no-cache git ca-certificates tzdata
+  script:
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o employeepro .
+  artifacts:
+    name: "employeepro-linux-amd64"
+    paths:
+      - backend/employeepro
+    expire_in: 7 days
+  cache:
+    key: backend-go-mod
+    paths:
+      - backend/.cache/go-mod
+      - backend/.cache/go-build
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ─────────────────────────────────────────────────────────────────────────────
+# FRONTEND (Flutter)
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Format ────────────────────────────────────────────────────────────────────
+frontend:format:
+  stage: lint
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  before_script:
+    - cd frontend
+  script:
+    - |
+      echo "Checking Dart formatting..."
+      dart format --output=none --set-exit-if-changed .
+      EXIT_CODE=$?
+      if [ $EXIT_CODE -ne 0 ]; then
+        echo ""
+        echo "Run 'dart format .' in frontend/ to fix."
+        exit 1
+      fi
+      echo "All files formatted correctly."
+  rules:
+    - changes:
+        - frontend/**/*.dart
+
+# ── Analyze ───────────────────────────────────────────────────────────────────
+frontend:analyze:
+  stage: lint
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter analyze --no-pub
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - changes:
+        - frontend/**/*.dart
+        - frontend/pubspec.yaml
+        - frontend/pubspec.lock
+
+# ── Test ──────────────────────────────────────────────────────────────────────
+frontend:test:
+  stage: test
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter test --coverage
+  coverage: '/(?i)lines covered.*?(\d+(?:\.\d+)?%)/'
+  artifacts:
+    name: "frontend-coverage"
+    paths:
+      - frontend/coverage/
+    expire_in: 7 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - changes:
+        - frontend/**/*.dart
+        - frontend/pubspec.yaml
+
+# ── Build: Android (Split APKs per ABI) ──────────────────────────────────────
+frontend:build:android:split-apk:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build apk --split-per-abi --release
+  artifacts:
+    name: "android-split-apk"
+    paths:
+      - frontend/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+      - frontend/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+      - frontend/build/app/outputs/flutter-apk/app-x86_64-release.apk
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: Android (Universal APK) ───────────────────────────────────────────
+frontend:build:android:universal:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build apk --release
+  artifacts:
+    name: "android-universal-apk"
+    paths:
+      - frontend/build/app/outputs/flutter-apk/app-release.apk
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: Android (App Bundle) ──────────────────────────────────────────────
+frontend:build:android:bundle:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build appbundle --release
+  artifacts:
+    name: "android-app-bundle"
+    paths:
+      - frontend/build/app/outputs/bundle/release/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: Web ────────────────────────────────────────────────────────────────
+frontend:build:web:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build web --release --base-href /
+  artifacts:
+    name: "web-build"
+    paths:
+      - frontend/build/web/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: Linux ──────────────────────────────────────────────────────────────
+frontend:build:linux:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - apt-get update && apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+    - flutter pub get
+  script:
+    - flutter build linux --release
+  artifacts:
+    name: "linux-build"
+    paths:
+      - frontend/build/linux/x64/release/bundle/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  tags:
+    - linux
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: Windows ────────────────────────────────────────────────────────────
+frontend:build:windows:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build windows --release
+  artifacts:
+    name: "windows-build"
+    paths:
+      - frontend/build/windows/x64/runner/Release/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  tags:
+    - windows
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: macOS ──────────────────────────────────────────────────────────────
+frontend:build:macos:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build macos --release
+  artifacts:
+    name: "macos-build"
+    paths:
+      - frontend/build/macos/Build/Products/Release/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  tags:
+    - macos
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Build: iOS ────────────────────────────────────────────────────────────────
+frontend:build:ios:
+  stage: build
+  image: ghcr.io/cirruslabs/flutter:${FLUTTER_VERSION}
+  needs:
+    - frontend:format
+    - frontend:analyze
+    - frontend:test
+  before_script:
+    - cd frontend
+    - flutter pub get
+  script:
+    - flutter build ios --release --no-codesign
+  artifacts:
+    name: "ios-build"
+    paths:
+      - frontend/build/ios/iphoneos/Runner.app/
+    expire_in: 30 days
+  cache:
+    key: flutter-pub-cache
+    paths:
+      - frontend/.dart_tool/
+      - frontend/pubspec.lock
+  tags:
+    - macos
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
