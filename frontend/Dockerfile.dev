@@ -1,0 +1,13 @@
+FROM ghcr.io/cirruslabs/flutter:3.41.6
+
+WORKDIR /app
+
+COPY pubspec.yaml pubspec.lock ./
+RUN flutter pub get
+
+COPY . .
+
+EXPOSE 3000
+
+# Hot-reload dev server
+CMD ["flutter", "run", "-d", "web-server", "--web-hostname", "0.0.0.0", "--web-port", "3000"]

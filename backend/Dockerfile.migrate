@@ -1,0 +1,12 @@
+FROM docker.io/library/golang:1.25-alpine
+
+RUN apk add --no-cache ca-certificates
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+ENTRYPOINT ["go", "run", "app.go", "migrate", "up"]

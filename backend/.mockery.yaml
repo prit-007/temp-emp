@@ -1,0 +1,6 @@
+with-expecter: True
+packages:
+  github.com/Improwised/golang-api:
+    config:
+      dir: "{{.PackagePath}}"
+      outpkg: "{{.PackageName}}"

@@ -1,0 +1,94 @@
+# ──────────────────────────────────────────────
+# Development Docker Compose
+# Usage: make docker-up  (or docker compose up -d)
+# ──────────────────────────────────────────────
+services:
+  # ── Database ──────────────────────────────
+  postgres:
+    image: docker.io/library/postgres:15-alpine
+    container_name: ems-dev-postgres
+    environment:
+      POSTGRES_USER: employeepro
+      POSTGRES_PASSWORD: dev-password
+      POSTGRES_DB: employeepro_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U employeepro"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ─────────────────────────────────
+  redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: ems-dev-redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Go API (hot-reload dev) ───────────────
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: ems-dev-api
+    environment:
+      IS_DEVELOPMENT: "true"
+      DEBUG: "true"
+      APP_PORT: "0.0.0.0:8080"
+      APP_ENV: local
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: employeepro
+      DB_PASSWORD: dev-password
+      DB_NAME: employeepro_db
+      DB_QUERYSTRING: sslmode=disable
+      REDIS_HOST: redis:6379
+      JWT_SECRET: dev-secret-change-me
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["api"]
+
+  # ── Flutter Web (dev server) ──────────────
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: ems-dev-web
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - flutter_pub_cache:/root/.pub-cache
+    environment:
+      - CHOKIDAR_USEPOLLING=true
+    command: flutter run -d web-server --web-hostname 0.0.0.0 --web-port 3000
+
+  # ── Adminer (dev-only DB UI) ──────────────
+  adminer:
+    image: docker.io/library/adminer
+    container_name: ems-dev-adminer
+    ports:
+      - "8888:8080"
+    depends_on:
+      - postgres
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+  flutter_pub_cache:
